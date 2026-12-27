@@ -134,6 +134,10 @@ body.night .spd{background:rgba(0,0,0,.9)}
 .app i{width:76px;height:76px;border-radius:20px;display:flex;align-items:center;justify-content:center}
 .app svg{width:40px;height:40px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .mcard[hidden]{display:none!important}
+body.android .app i,body.android .rapp i{border-radius:50%!important;background:var(--panel)!important;background-image:none!important;box-shadow:0 1px 3px rgba(0,0,0,.35),inset 0 0 0 1px var(--line)}
+body.android .app i svg:not(.logo),body.android .rapp i svg:not(.logo){stroke:var(--c)!important;stroke-width:2.4}
+body.android .app i .ltr,body.android .rapp i .ltr{color:var(--c)!important}
+body.android .grid .app span{font-family:Roboto,'Google Sans',-apple-system,sans-serif;font-weight:500}
 .side{overflow-y:auto;min-height:0;scrollbar-width:none}.side::-webkit-scrollbar{display:none}
 .app i,.rapp i{background-image:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,0) 55%,rgba(0,0,0,.08));box-shadow:inset 0 0 0 .5px rgba(0,0,0,.08)}
 .app svg.logo,.rapp svg.logo,.mcard svg.logo{stroke:none;width:78%;height:78%}
@@ -308,6 +312,7 @@ textarea{display:block;width:100%;min-height:90px;margin-top:6px;border-radius:1
     <label>Maps app<select id="sMaps"><option value="apple">Apple Maps</option><option value="google">Google Maps</option></select></label>
     <label>Music app<select id="sMusic"><option value="ytm">YouTube Music</option><option value="spotify">Spotify</option><option value="apple">Apple Music</option></select></label>
     <label>Speed warning above, km/h<input type="number" inputmode="numeric" id="sLimit" placeholder="80"></label>
+    <label>Icon style<select id="sIcons"><option value="apple">Apple (rounded squares)</option><option value="android">Google / Android (round, Material colours)</option></select></label>
     <label>Appearance<select id="sNight"><option value="auto">Automatic (light by day, dark after sunset)</option><option value="light">Always light</option><option value="dark">Always dark</option></select></label>
    </div>
    <div class="card">
@@ -412,6 +417,7 @@ const musicUrl=()=>({ytm:'youtubemusic://',spotify:'spotify://',apple:'music://'
 const musicName=()=>({ytm:'YouTube Music',spotify:'Spotify',apple:'Apple Music'}[cfg.music]);
 
 function drawTiles(){
+ document.body.classList.toggle('android',cfg.icons==='android');
  const homeH=cfg.home?mapsUrl(cfg.home):'#';
  const ext=[
   {h:mapsUrl(''),k:'map',n:cfg.maps==='google'?'Google Maps':'Maps',c:'#2f7bff'},
@@ -433,9 +439,11 @@ function drawTiles(){
   {s:'setup',k:'gear',n:'Setup',c:'#6b7682'}
  ];
  const cs=cfg.contacts.filter(c=>c.n&&c.p);
- const app=x=>'<a class="app" href="'+esc(x.h||'#')+'"'+(x.s?' data-s="'+x.s+'"':'')+(x.home?' data-home="1"':'')+'><i style="background:'+x.c+'">'+(x.raw?x.raw:x.l?'<b class="ltr">'+esc(x.l)+'</b>':svg(x.k))+'</i><span>'+esc(x.n)+'</span></a>';
+ const GPAL={map:'#1a73e8',nav:'#34a853',music:'#ea4335',phone:'#34a853',chat:'#25d366',home:'#fbbc04',gauge:'#1a73e8',fuel:'#ea4335',tv:'#a142f4',gear:'#5f6368'};
+ const gc=x=>cfg.icons==='android'?(x.raw?'#fff':GPAL[x.k]||x.c):x.c;
+ const app=x=>'<a class="app" href="'+esc(x.h||'#')+'"'+(x.s?' data-s="'+x.s+'"':'')+(x.home?' data-home="1"':'')+'><i style="background:'+gc(x)+';--c:'+gc(x)+'">'+(x.raw?x.raw:x.l?'<b class="ltr">'+esc(x.l)+'</b>':svg(x.k))+'</i><span>'+esc(x.n)+'</span></a>';
  $('tiles').innerHTML=ext.map(app).join('')+ott.map(app).join('')+cus.map(app).join('')+inn.map(app).join('');
- const ri=x=>'<a class="rapp" href="'+esc(x.h||'#')+'"'+(x.s?' data-s="'+x.s+'"':'')+' aria-label="'+esc(x.n)+'"><i style="background:'+x.c+'">'+(x.raw?x.raw:x.l?'<b class="ltr">'+esc(x.l)+'</b>':svg(x.k))+'</i></a>';
+ const ri=x=>'<a class="rapp" href="'+esc(x.h||'#')+'"'+(x.s?' data-s="'+x.s+'"':'')+' aria-label="'+esc(x.n)+'"><i style="background:'+gc(x)+';--c:'+gc(x)+'">'+(x.raw?x.raw:x.l?'<b class="ltr">'+esc(x.l)+'</b>':svg(x.k))+'</i></a>';
  $('rapps').innerHTML=[ext[0],ext[2],ext[3]].map(ri).join('')+'<div class="rsep"></div>'+[ext[5]].concat(cus.slice(0,3)).map(ri).join('');
  $('favs').innerHTML=cs.map(c=>'<a class="fav" href="tel:'+esc(c.p.replace(/[^\d+]/g,''))+'"><b>'+esc(c.n)+'<small>'+esc(c.p)+'</small></b><i>'+svg('phone')+'</i></a>').join('');
  $('favhint').textContent=cs.length?'':'Add favourites in Setup.';
@@ -631,12 +639,12 @@ bR.addEventListener('click',()=>{
 function fillSetup(){
  const cu=(cfg.custom||[]).slice(0,4);while(cu.length<4)cu.push({n:'',u:''});
  $('sCustom').innerHTML=cu.map((c,i)=>'<div class="pair"><input id="un'+i+'" placeholder="Name" maxlength="20" value="'+esc(c.n)+'"><input id="uu'+i+'" type="url" autocapitalize="off" placeholder="Link, e.g. instagram:// or www.site.com" value="'+esc(c.u)+'"></div>').join('');
- $('sHome').value=cfg.home;$('sMaps').value=cfg.maps;$('sMusic').value=cfg.music;$('sLimit').value=cfg.limit||'';$('sNight').value=cfg.night;
+ $('sIcons').value=cfg.icons==='android'?'android':'apple';$('sHome').value=cfg.home;$('sMaps').value=cfg.maps;$('sMusic').value=cfg.music;$('sLimit').value=cfg.limit||'';$('sNight').value=cfg.night;
  $('sContacts').innerHTML=cfg.contacts.map((c,i)=>'<div class="pair"><input id="cn'+i+'" placeholder="Name" value="'+esc(c.n)+'"><input id="cp'+i+'" type="tel" placeholder="Phone number" value="'+esc(c.p)+'"></div>').join('');
 }
 $('sSave').addEventListener('click',()=>{
  cfg.home=$('sHome').value.trim();cfg.maps=$('sMaps').value;cfg.music=$('sMusic').value;
- cfg.limit=+$('sLimit').value||0;cfg.night=$('sNight').value;
+ cfg.limit=+$('sLimit').value||0;cfg.night=$('sNight').value;cfg.icons=$('sIcons').value;
  cfg.contacts=cfg.contacts.map((c,i)=>({n:$('cn'+i).value.trim(),p:$('cp'+i).value.trim()}));
  cfg.custom=[0,1,2,3].map(i=>({n:$('un'+i).value.trim(),u:$('uu'+i).value.trim()})).filter(c=>c.n||c.u);
  if(cfg.custom.some(c=>c.u&&!safeUrl(c.u)))toast('One link was not allowed and is hidden');
