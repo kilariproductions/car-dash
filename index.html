@@ -232,18 +232,18 @@ function applyNight(){
  document.body.classList.toggle('night',on);
 }
 function tick(){
- const d=new Date();
+ if(spd!=null&&fixAt&&Date.now()-fixAt>15000){spd=null;drawSpeed();$('gps').innerHTML='Location: <b>no update</b> (speed paused)'}
  applyNight();
  drawTrip();
 }
 
 /* location */
-let last=null,spd=null,trip=load('trip',{on:false,start:0,acc:0,dist:0,max:0});
+let last=null,spd=null,fixAt=0,trip=load('trip',{on:false,start:0,acc:0,dist:0,max:0});
 const R=6371000,rad=x=>x*Math.PI/180;
 function hav(a,b){const dl=rad(b.lat-a.lat),dn=rad(b.lon-a.lon);const h=Math.sin(dl/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
 function onPos(p){
  const c=p.coords,now={lat:c.latitude,lon:c.longitude,t:p.timestamp,a:c.accuracy};
- let kmh=null;
+ let kmh=null;fixAt=Date.now();
  if(c.speed!=null&&c.speed>=0)kmh=c.speed*3.6;
  if(last){
   const dt=(now.t-last.t)/1000,dd=hav(last,now);
@@ -251,7 +251,7 @@ function onPos(p){
   if(dt>0&&dd/dt<70&&now.a<80&&last.a<80&&dd>Math.max(12,now.a/3)&&trip.on){trip.dist+=dd;}
   if(dt>20&&kmh==null)kmh=0;
  }
- if(kmh!=null&&kmh<250){spd=spd==null?kmh:spd*0.4+kmh*0.6;if(trip.on&&spd>trip.max)trip.max=spd;}
+ if(kmh!=null&&kmh<200&&c.accuracy<=100){spd=spd==null?kmh:spd*0.4+kmh*0.6;if(trip.on&&spd>trip.max)trip.max=spd;}
  if(!last||hav(last,now)>Math.max(12,now.a/3)||now.t-last.t>20000)last=now;
  const q=c.accuracy<=30?'good':c.accuracy<=100?'rough':'weak';
  $('gps').innerHTML='Location: <b>'+q+'</b> (about '+Math.round(c.accuracy)+' m)';
