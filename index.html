@@ -157,6 +157,17 @@ td.x button{background:none;border:0;color:var(--warn);font-size:16px;height:44p
 </nav>
 </div>
 <div id="toast"></div>
+<div id="err" style="display:none;position:fixed;left:0;right:0;top:0;padding:8px 12px;background:#b3261e;color:#fff;font-size:14px;z-index:9"></div>
+<script>
+(function(){
+ var D=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],M=['January','February','March','April','May','June','July','August','September','October','November','December'];
+ function c(){try{var d=new Date(),h=d.getHours(),m=d.getMinutes(),ap=h<12?'AM':'PM';h=h%12||12;
+  document.getElementById('clock').textContent=h+':'+(m<10?'0':'')+m+' '+ap;
+  document.getElementById('date').textContent=D[d.getDay()]+', '+d.getDate()+' '+M[d.getMonth()];}catch(e){}}
+ c();setInterval(c,1000);
+ window.onerror=function(msg,src,line){var e=document.getElementById('err');if(e){e.textContent='Car Dash error: '+msg+' (line '+line+'). Send a screenshot of this.';e.style.display='block';}};
+})();
+</script>
 
 <script>
 {
@@ -222,8 +233,6 @@ function applyNight(){
 }
 function tick(){
  const d=new Date();
- $('clock').textContent=d.toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true});
- $('date').textContent=d.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'});
  applyNight();
  drawTrip();
 }
@@ -331,7 +340,7 @@ let lock=null;
 async function keepOn(){try{if('wakeLock' in navigator&&document.visibilityState==='visible'&&!lock){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null)}}catch(e){}}
 document.addEventListener('visibilitychange',keepOn);document.addEventListener('click',keepOn,{once:true});keepOn();
 
-drawTiles();drawFuel();drawTrip();tick();setInterval(tick,1000);
+[drawTiles,drawFuel,drawTrip,tick].forEach(f=>{try{f()}catch(e){window.onerror&&window.onerror(e.message,'',f.name)}});setInterval(()=>{try{tick()}catch(e){}},1000);
 }
 </script>
 </body>
