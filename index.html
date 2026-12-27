@@ -113,6 +113,7 @@ body.night .spd{background:rgba(0,0,0,.9)}
 .app{display:flex;flex-direction:column;align-items:center;gap:7px;text-decoration:none;color:var(--ink);font-size:14px;font-weight:600;text-align:center}
 .app i{width:76px;height:76px;border-radius:20px;display:flex;align-items:center;justify-content:center}
 .app svg{width:40px;height:40px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.app svg.logo,.rapp svg.logo,.mcard svg.logo{stroke:none;width:78%;height:78%}
 .app span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 body.night .app i,body.night .ctile i{filter:saturate(.45) brightness(.7)}
 .hint{color:var(--dim);font-size:15px;margin:8px 2px}
@@ -284,6 +285,8 @@ textarea{display:block;width:100%;min-height:90px;margin-top:6px;border-radius:1
    <div class="card">
     <label>Quick call contacts (calls go through your iPhone)</label>
     <div id="sContacts"></div>
+    <label style="margin-top:14px">Custom shortcuts (name and a link or app address, such as instagram:// or a website)</label>
+    <div id="sCustom"></div>
     <button class="btn" id="sSave">Save</button>
     <p class="hint">Saved only on this iPad. Nothing is sent anywhere.</p>
    </div>
@@ -339,7 +342,7 @@ const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('show');clear
 const pad=n=>String(n).padStart(2,'0');
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 
-let cfg=Object.assign({home:'',maps:'google',music:'ytm',limit:80,night:'auto',contacts:[{n:'',p:''},{n:'',p:''},{n:'',p:''},{n:'',p:''}]},load('cfg',{}));
+let cfg=Object.assign({home:'',maps:'google',music:'ytm',limit:80,night:'auto',contacts:[{n:'',p:''},{n:'',p:''},{n:'',p:''},{n:'',p:''}],custom:[]},load('cfg',{}));
 
 const I={
  nav:'<path d="M3 11l18-8-8 18-2-8-8-2z"/>',
@@ -360,6 +363,11 @@ const I={
  dash:'<rect x="3" y="4" width="11" height="16" rx="2"/><rect x="16" y="4" width="5" height="7" rx="1.5"/><rect x="16" y="13" width="5" height="7" rx="1.5"/>'
 };
 const svg=k=>'<svg viewBox="0 0 24 24">'+I[k]+'</svg>';
+const LOGO={
+ yt:'<svg class="logo" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="4.2" fill="#ff0000"/><path d="M10 9l5.2 3-5.2 3z" fill="#fff"/></svg>',
+ ytm:'<svg class="logo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#ff0000"/><circle cx="12" cy="12" r="5.6" fill="none" stroke="#fff" stroke-width="1.3"/><path d="M10.4 9.6l3.8 2.4-3.8 2.4z" fill="#fff"/></svg>'
+};
+const safeUrl=u=>{u=(u||'').trim();if(!u)return '';if(/^(javascript|data|vbscript):/i.test(u))return '';if(!/^[a-z][a-z0-9+.-]*:/i.test(u))u='https://'+u;return u};
 
 function mapsUrl(dest){
  const d=encodeURIComponent(dest||'');
@@ -374,18 +382,16 @@ function drawTiles(){
  const ext=[
   {h:mapsUrl(''),k:'map',n:cfg.maps==='google'?'Google Maps':'Maps',c:'#2f7bff'},
   {h:cfg.maps==='google'?'maps://':'comgooglemaps://',k:'nav',n:cfg.maps==='google'?'Apple Maps':'Google Maps',c:'#34a853'},
-  {h:musicUrl(),k:'music',n:musicName(),c:'#ff2d55'},
+  {h:musicUrl(),k:'music',n:musicName(),c:cfg.music==='ytm'?'#fff':'#ff2d55',raw:cfg.music==='ytm'?LOGO.ytm:''},
   {s:'phone',k:'phone',n:'Phone',c:'#30d158'},
   {h:'whatsapp://',k:'chat',n:'WhatsApp',c:'#1fa855'},
-  {h:'youtube://',k:'play',n:'YouTube',c:'#e5281e'},
+  {h:'youtube://',k:'play',n:'YouTube',c:'#fff',raw:LOGO.yt},
   {h:homeH,k:'home',n:cfg.home?'Go home':'Set home',c:'#ff9500',home:1}
  ];
  const ott=[
-  {h:'https://www.netflix.com/',l:'N',n:'Netflix',c:'#b20710'},
-  {h:'https://www.primevideo.com/',l:'P',n:'Prime Video',c:'#0f79af'},
-  {h:'https://www.hotstar.com/in',l:'J',n:'JioHotstar',c:'#1f2e8f'},
   {h:'https://www.youtubekids.com/',l:'K',n:'YouTube Kids',c:'#d11a1a'}
  ];
+ const cus=(cfg.custom||[]).filter(c=>c.n&&safeUrl(c.u)).map((c,i)=>({h:safeUrl(c.u),l:c.n.trim().charAt(0).toUpperCase(),n:c.n,c:['#5e5ce6','#0a84ff','#ff9f0a','#64d2ff'][i%4]}));
  const inn=[
   {s:'trip',k:'gauge',n:'Trip',c:'#5856d6'},
   {s:'fuel',k:'fuel',n:'Fuel',c:'#ff6b00'},
@@ -393,15 +399,15 @@ function drawTiles(){
   {s:'setup',k:'gear',n:'Setup',c:'#6b7682'}
  ];
  const cs=cfg.contacts.filter(c=>c.n&&c.p);
- const app=x=>'<a class="app" href="'+esc(x.h||'#')+'"'+(x.s?' data-s="'+x.s+'"':'')+(x.home?' data-home="1"':'')+'><i style="background:'+x.c+'">'+(x.l?'<b class="ltr">'+x.l+'</b>':svg(x.k))+'</i><span>'+esc(x.n)+'</span></a>';
- $('tiles').innerHTML=ext.map(app).join('')+ott.map(app).join('')+inn.map(app).join('');
- const ri=x=>'<a class="rapp" href="'+esc(x.h||'#')+'"'+(x.s?' data-s="'+x.s+'"':'')+' aria-label="'+esc(x.n)+'"><i style="background:'+x.c+'">'+(x.l?'<b class="ltr">'+x.l+'</b>':svg(x.k))+'</i></a>';
- $('rapps').innerHTML=[ext[0],ext[2],ext[3]].map(ri).join('')+'<div class="rsep"></div>'+[ext[5]].concat(ott.slice(0,3)).map(ri).join('');
+ const app=x=>'<a class="app" href="'+esc(x.h||'#')+'"'+(x.s?' data-s="'+x.s+'"':'')+(x.home?' data-home="1"':'')+'><i style="background:'+x.c+'">'+(x.raw?x.raw:x.l?'<b class="ltr">'+esc(x.l)+'</b>':svg(x.k))+'</i><span>'+esc(x.n)+'</span></a>';
+ $('tiles').innerHTML=ext.map(app).join('')+ott.map(app).join('')+cus.map(app).join('')+inn.map(app).join('');
+ const ri=x=>'<a class="rapp" href="'+esc(x.h||'#')+'"'+(x.s?' data-s="'+x.s+'"':'')+' aria-label="'+esc(x.n)+'"><i style="background:'+x.c+'">'+(x.raw?x.raw:x.l?'<b class="ltr">'+esc(x.l)+'</b>':svg(x.k))+'</i></a>';
+ $('rapps').innerHTML=[ext[0],ext[2],ext[3]].map(ri).join('')+'<div class="rsep"></div>'+[ext[5]].concat(cus.slice(0,3)).map(ri).join('');
  $('favs').innerHTML=cs.map(c=>'<a class="fav" href="tel:'+esc(c.p.replace(/[^\d+]/g,''))+'"><b>'+esc(c.n)+'<small>'+esc(c.p)+'</small></b><i>'+svg('phone')+'</i></a>').join('');
  $('favhint').textContent=cs.length?'':'Add favourites in Setup.';
  $('openMaps').href=mapsUrl('');$('openMaps').lastChild.textContent=cfg.maps==='google'?'Open Google Maps':'Open Maps';
  const g=$('goHome2');g.href=homeH;g.innerHTML=svg('home')+'<span>'+(cfg.home?'Go home':'Set home')+'</span>';
- $('musicCard').href=musicUrl();$('musicCard').innerHTML='<i>'+svg('music')+'</i><div><b>'+esc(musicName())+'</b><small>Tap to open your music</small></div>';
+ $('musicCard').href=musicUrl();$('musicCard').innerHTML='<i'+(cfg.music==='ytm'?' style="background:#fff"':'')+'>'+(cfg.music==='ytm'?LOGO.ytm:svg('music'))+'</i><div><b>'+esc(musicName())+'</b><small>Tap to open your music</small></div>';
  $('calls').innerHTML=cs.map(c=>'<a class="ctile" href="tel:'+esc(c.p.replace(/[^\d+]/g,''))+'"><i>'+svg('phone')+'</i><span>'+esc(c.n)+'</span></a>').join('');
  $('callhint').textContent=cs.length?'':'Add up to 4 quick call contacts in Setup.';
 }
@@ -589,6 +595,8 @@ bR.addEventListener('click',()=>{
 
 /* setup */
 function fillSetup(){
+ const cu=(cfg.custom||[]).slice(0,4);while(cu.length<4)cu.push({n:'',u:''});
+ $('sCustom').innerHTML=cu.map((c,i)=>'<div class="pair"><input id="un'+i+'" placeholder="Name" maxlength="20" value="'+esc(c.n)+'"><input id="uu'+i+'" type="url" autocapitalize="off" placeholder="Link, e.g. instagram:// or www.site.com" value="'+esc(c.u)+'"></div>').join('');
  $('sHome').value=cfg.home;$('sMaps').value=cfg.maps;$('sMusic').value=cfg.music;$('sLimit').value=cfg.limit||'';$('sNight').value=cfg.night;
  $('sContacts').innerHTML=cfg.contacts.map((c,i)=>'<div class="pair"><input id="cn'+i+'" placeholder="Name" value="'+esc(c.n)+'"><input id="cp'+i+'" type="tel" placeholder="Phone number" value="'+esc(c.p)+'"></div>').join('');
 }
@@ -596,6 +604,8 @@ $('sSave').addEventListener('click',()=>{
  cfg.home=$('sHome').value.trim();cfg.maps=$('sMaps').value;cfg.music=$('sMusic').value;
  cfg.limit=+$('sLimit').value||0;cfg.night=$('sNight').value;
  cfg.contacts=cfg.contacts.map((c,i)=>({n:$('cn'+i).value.trim(),p:$('cp'+i).value.trim()}));
+ cfg.custom=[0,1,2,3].map(i=>({n:$('un'+i).value.trim(),u:$('uu'+i).value.trim()})).filter(c=>c.n||c.u);
+ if(cfg.custom.some(c=>c.u&&!safeUrl(c.u)))toast('One link was not allowed and is hidden');
  save('cfg',cfg);drawTiles();applyNight();drawSpeed();toast('Saved');show('home');
 });
 
