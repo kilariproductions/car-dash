@@ -404,6 +404,8 @@ const I={
 const svg=k=>'<svg viewBox="0 0 24 24">'+I[k]+'</svg>';
 const LOGO={
  yt:'<svg class="logo" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="4.2" fill="#ff0000"/><path d="M10 9l5.2 3-5.2 3z" fill="#fff"/></svg>',
+ wa:'<svg class="logo" viewBox="0 0 24 24"><path d="M12 2.6a9.4 9.4 0 0 0-8.1 14.2L2.6 21.4l4.7-1.2A9.4 9.4 0 1 0 12 2.6z" fill="#25d366"/><path d="M12 4.3a7.7 7.7 0 0 0-6.5 11.8l.2.3-.8 2.8 2.9-.8.3.2A7.7 7.7 0 1 0 12 4.3z" fill="#25d366" stroke="#fff" stroke-width="1.1"/><path d="M9.3 7.8c.2 0 .4 0 .5.4l.7 1.6c.1.2 0 .4-.1.5l-.5.6c-.1.1-.2.3 0 .5.4.8 1.1 1.6 2.1 2.2.3.2.5.2.6 0l.6-.7c.2-.2.3-.2.5-.1l1.6.8c.2.1.3.2.3.4 0 .6-.3 1.4-1 1.7-.6.3-1.4.4-3.1-.4a8.6 8.6 0 0 1-3.6-3.4c-.6-1-.7-2-.1-2.9.3-.5.6-.6.9-.6z" fill="#fff"/></svg>',
+ gmap:'<svg class="logo" viewBox="0 0 24 24"><path d="M12 1.8a7.1 7.1 0 0 0-7.1 7.1c0 5.2 7.1 13.3 7.1 13.3s7.1-8.1 7.1-13.3A7.1 7.1 0 0 0 12 1.8z" fill="#ea4335"/><path d="M4.9 8.9c0 1.6.7 3.5 1.7 5.3L12 8.9z" fill="#fbbc04"/><path d="M6.6 14.2c1.9 3.6 5.4 8 5.4 8s1.4-1.6 2.9-3.9L12 8.9z" fill="#34a853"/><path d="M12 1.8a7.1 7.1 0 0 0-5 2.1L12 8.9z" fill="#1a73e8"/><circle cx="12" cy="8.9" r="2.6" fill="#fff"/></svg>',
  ytm:'<svg class="logo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#ff0000"/><circle cx="12" cy="12" r="5.6" fill="none" stroke="#fff" stroke-width="1.3"/><path d="M10.4 9.6l3.8 2.4-3.8 2.4z" fill="#fff"/></svg>'
 };
 const safeUrl=u=>{u=(u||'').trim();if(!u)return '';if(/^(javascript|data|vbscript):/i.test(u))return '';if(!/^[a-z][a-z0-9+.-]*:/i.test(u))u='https://'+u;return u};
@@ -420,16 +422,15 @@ function drawTiles(){
  document.body.classList.toggle('android',cfg.icons==='android');
  const homeH=cfg.home?mapsUrl(cfg.home):'#';
  const ext=[
-  {h:mapsUrl(''),k:'map',n:cfg.maps==='google'?'Google Maps':'Maps',c:'#2f7bff'},
-  {h:cfg.maps==='google'?'maps://':'comgooglemaps://',k:'nav',n:cfg.maps==='google'?'Apple Maps':'Google Maps',c:'#34a853'},
+  {h:mapsUrl(''),k:'map',n:cfg.maps==='google'?'Google Maps':'Maps',c:cfg.maps==='google'?'#fff':'#2f7bff',raw:cfg.maps==='google'?LOGO.gmap:''},
+  {h:cfg.maps==='google'?'maps://':'comgooglemaps://',k:'nav',n:cfg.maps==='google'?'Apple Maps':'Google Maps',c:cfg.maps==='google'?'#34a853':'#fff',raw:cfg.maps==='google'?'':LOGO.gmap},
   {h:musicUrl(),k:'music',n:musicName(),c:cfg.music==='ytm'?'#fff':'#ff2d55',raw:cfg.music==='ytm'?LOGO.ytm:''},
   {s:'phone',k:'phone',n:'Phone',c:'#30d158'},
-  {h:'whatsapp://',k:'chat',n:'WhatsApp',c:'#1fa855'},
+  {h:'whatsapp://',k:'chat',n:'WhatsApp',c:'#fff',raw:LOGO.wa},
   {h:'youtube://',k:'play',n:'YouTube',c:'#fff',raw:LOGO.yt},
   {h:homeH,k:'home',n:cfg.home?'Go home':'Set home',c:'#ff9500',home:1}
  ];
  const ott=[
-  {h:'https://www.youtubekids.com/',l:'K',n:'YouTube Kids',c:'#d11a1a'}
  ];
  const cus=(cfg.custom||[]).filter(c=>c.n&&safeUrl(c.u)).map((c,i)=>({h:safeUrl(c.u),l:c.n.trim().charAt(0).toUpperCase(),n:c.n,c:['#5e5ce6','#0a84ff','#ff9f0a','#64d2ff'][i%4]}));
  const inn=[
