@@ -42,7 +42,7 @@ body.night .spd{background:rgba(0,0,0,.9)}
 .unit{color:var(--dim);font-size:18px}
 .mapbtn{position:absolute;top:14px;z-index:500;height:52px;padding:0 20px;border-radius:26px;background:rgba(13,16,19,.88);border:1px solid var(--line);color:var(--ink);font-size:18px;font-weight:700;display:flex;align-items:center;gap:8px;text-decoration:none}
 .mapbtn svg{width:24px;height:24px;stroke:var(--acc);fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-#openMaps{right:14px}#recenter{right:14px;top:78px;display:none}
+#openMaps{right:14px}#fullBtn{left:14px;display:none}#recenter{right:14px;top:78px;display:none}
 .side{display:flex;flex-direction:column;gap:14px;min-height:0}
 #clock{font:700 clamp(44px,6.4vw,76px)/1 -apple-system,Helvetica,sans-serif;white-space:nowrap;letter-spacing:-2px;font-variant-numeric:tabular-nums}
 #date{color:var(--dim);font-size:19px;margin-top:6px}
@@ -110,6 +110,7 @@ textarea{display:block;width:100%;min-height:90px;margin-top:6px;border-radius:1
    <div class="mapwrap">
     <div id="map"></div>
     <div id="mapmsg">Waiting for location</div>
+    <button class="mapbtn" id="fullBtn" type="button"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Full screen</span></button>
     <a class="mapbtn" id="openMaps" href="maps://"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/></svg>Open Maps</a>
     <button class="mapbtn" id="recenter" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Centre</button>
     <div class="spd"><div id="speed" class="none">--</div><div class="unit">km/h</div></div>
@@ -463,6 +464,19 @@ function startMap(){
 }
 function recenter(){follow=true;$('recenter').style.display='none';if(lmap&&lastFix)lmap.setView([lastFix.lat,lastFix.lon],16)}
 $('recenter').addEventListener('click',recenter);
+
+/* full screen (iPad Safari) */
+(function(){
+ const d=document,el=d.documentElement;
+ const req=el.requestFullscreen||el.webkitRequestFullscreen,ex=d.exitFullscreen||d.webkitExitFullscreen;
+ const cur=()=>d.fullscreenElement||d.webkitFullscreenElement;
+ const standalone=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+ if(!req||standalone)return;
+ const b=$('fullBtn');b.style.display='flex';
+ const lbl=()=>{b.querySelector('span').textContent=cur()?'Exit full screen':'Full screen'};
+ b.addEventListener('click',()=>{try{const r=cur()?ex.call(d):req.call(el);if(r&&r.catch)r.catch(()=>toast('Full screen not allowed here'))}catch(e){toast('Full screen not allowed here')}});
+ d.addEventListener('fullscreenchange',lbl);d.addEventListener('webkitfullscreenchange',lbl);
+})();
 
 /* online sync (Firebase) */
 const FB={apiKey:"AIzaSyBbGGjP324v14kW-IoxAWwT_8TkXxAcBaM",authDomain:"car-dash-b5fcf.firebaseapp.com",databaseURL:"https://car-dash-b5fcf-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"car-dash-b5fcf",storageBucket:"car-dash-b5fcf.firebasestorage.app",messagingSenderId:"1068330705907",appId:"1:1068330705907:web:b16d494ec5afa3dd6ae886"};
