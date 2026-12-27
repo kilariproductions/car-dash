@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Car Track">
+<meta name="theme-color" content="#0d1013">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Car Track</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bg:#0d1013;--panel:#181d22;--line:#262d34;--ink:#f2f4f6;--dim:#8b96a1;--acc:#2f9bff;--ok:#34c759;--warn:#ff9f0a;--bad:#ff3b30}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,Helvetica,Arial,sans-serif;display:flex;flex-direction:column;
+ padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+h1{font-size:22px;margin:0;flex:1}
+#state{font-weight:700;padding:6px 12px;border-radius:999px;background:var(--line)}
+#state.ok{background:var(--ok);color:#04210c}#state.warn{background:var(--warn);color:#2a1800}#state.bad{background:var(--bad);color:#fff}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 340px;min-height:0}
+#map{min-height:300px;background:#1b2026}
+aside{border-left:1px solid var(--line);padding:16px;overflow:auto;display:grid;gap:12px;align-content:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
+.big{font:800 64px/1 -apple-system,Helvetica,sans-serif;font-variant-numeric:tabular-nums}
+.l{color:var(--dim);font-size:15px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid .v{font:700 26px/1.1 -apple-system,Helvetica,sans-serif}
+a.btn,button{display:flex;align-items:center;justify-content:center;height:52px;border-radius:14px;border:0;background:var(--acc);color:#fff;font-size:18px;font-weight:700;text-decoration:none;width:100%}
+button.alt{background:var(--line);color:var(--ink)}
+input{display:block;width:100%;height:52px;margin-top:6px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:18px;padding:0 14px}
+#login{position:fixed;inset:0;background:var(--bg);display:none;place-items:center;padding:20px;z-index:1000}
+#login .card{width:min(420px,100%);display:grid;gap:12px}
+#err{color:var(--bad);min-height:1.2em;font-size:15px}
+@media(max-width:760px){main{grid-template-columns:1fr;grid-template-rows:55vh auto}aside{border-left:0;border-top:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<header><h1>Car Track</h1><span id="state">Connecting</span></header>
+<main>
+ <div id="map"></div>
+ <aside>
+  <div class="card"><div class="big" id="spd">--</div><div class="l">km/h at last update</div></div>
+  <div class="card grid">
+   <div><div class="v" id="ago">--</div><div class="l">Last update</div></div>
+   <div><div class="v" id="acc">--</div><div class="l">Accuracy</div></div>
+   <div><div class="v" id="tdist">--</div><div class="l">Trip, km</div></div>
+   <div><div class="v" id="tmax">--</div><div class="l">Trip top speed</div></div>
+   <div><div class="v" id="mil">--</div><div class="l">Average km/l</div></div>
+   <div><div class="v" id="fills">--</div><div class="l">Fuel fills logged</div></div>
+  </div>
+  <a class="btn" id="gmap" href="#" target="_blank" rel="noopener">Open in Google Maps</a>
+  <button class="alt" id="center">Centre on car</button>
+  <button class="alt" id="logout">Change car code</button>
+  <p class="l">Updates every 15 seconds while Car Dash is open in the car. The iPad finds its place by Wi-Fi, so the spot can be off by a few hundred metres.</p>
+ </aside>
+</main>
+<div id="login"><form class="card" id="lform">
+ <h1>Car Track</h1>
+ <label class="l">Car code (from Car Dash, Setup tab)<input id="code" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+ <button type="submit">Show the car</button>
+ <div id="err"></div>
+</form></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+(function(){'use strict';
+const $=id=>document.getElementById(id);
+const FB={apiKey:"AIzaSyBbGGjP324v14kW-IoxAWwT_8TkXxAcBaM",authDomain:"car-dash-b5fcf.firebaseapp.com",databaseURL:"https://car-dash-b5fcf-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"car-dash-b5fcf",storageBucket:"car-dash-b5fcf.firebasestorage.app",messagingSenderId:"1068330705907",appId:"1:1068330705907:web:b16d494ec5afa3dd6ae886"};
+let code='';try{code=localStorage.getItem('ct_code')||''}catch(e){}
+let live=null,ref=null,marker=null,circle=null,trail=null,first=true,serverOffset=0;
+
+const map=L.map('map',{zoomControl:true}).setView([17.385,78.4867],11);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+trail=L.polyline([],{color:'#2f9bff',weight:4,opacity:.7}).addTo(map);
+new ResizeObserver(()=>map.invalidateSize()).observe($('map'));
+
+function state(t,c){const e=$('state');e.textContent=t;e.className=c||''}
+function ago(ms){const s=Math.max(0,Math.round(ms/1000));if(s<60)return s+' s ago';const m=Math.round(s/60);if(m<60)return m+' min ago';const h=Math.floor(m/60);if(h<48)return h+' h ago';return Math.floor(h/24)+' days ago'}
+
+function draw(){
+ if(!live){state('No location yet','warn');return}
+ const age=Date.now()+serverOffset-live.at;
+ $('ago').textContent=ago(age);
+ if(age<60000)state(live.spd>3?'Moving':'Stopped','ok');
+ else if(age<15*60000)state('Last seen '+ago(age),'warn');
+ else state('Offline, last seen '+ago(age),'bad');
+}
+function onLive(s){
+ live=s.val();
+ if(!live){draw();return}
+ const p=[live.lat,live.lon];
+ $('spd').textContent=live.spd==null?'--':live.spd;
+ $('acc').textContent=live.acc+' m';
+ $('tdist').textContent=live.trip?(live.trip.dist/1000).toFixed(1):'--';
+ $('tmax').textContent=live.trip&&live.trip.max?live.trip.max:'--';
+ $('gmap').href='https://www.google.com/maps/search/?api=1&query='+live.lat+','+live.lon;
+ if(!marker){marker=L.circleMarker(p,{radius:10,color:'#fff',weight:3,fillColor:'#2f9bff',fillOpacity:1}).addTo(map);circle=L.circle(p,{radius:live.acc,color:'#2f9bff',weight:1,fillOpacity:.12}).addTo(map)}
+ else{marker.setLatLng(p);circle.setLatLng(p).setRadius(live.acc)}
+ const pts=trail.getLatLngs();const lastP=pts[pts.length-1];
+ if(!lastP||lastP.lat!==p[0]||lastP.lng!==p[1])trail.addLatLng(p);
+ if(first){map.setView(p,15);first=false}
+ draw();
+}
+function onData(s){
+ const d=s.val()||{};const f=Array.isArray(d.fuel)?d.fuel.filter(Boolean):(d.fuel?Object.values(d.fuel):[]);
+ f.sort((a,b)=>a.odo-b.odo);let km=0,l=0;
+ for(let i=1;i<f.length;i++){const k=f[i].odo-f[i-1].odo;if(k>0&&f[i].l>0){km+=k;l+=f[i].l}}
+ $('mil').textContent=l?(km/l).toFixed(1):'--';$('fills').textContent=f.length;
+}
+function watch(){
+ if(ref){ref.child('live').off();ref.child('data').off()}
+ ref=firebase.database().ref('cars/'+code);
+ first=true;trail.setLatLngs([]);
+ ref.child('live').on('value',onLive,e=>{showLogin('That code did not work. Check it in Car Dash, Setup tab.')});
+ ref.child('data').on('value',onData,()=>{});
+}
+function showLogin(msg){$('login').style.display='grid';$('err').textContent=msg||'';$('code').value=code}
+$('lform').addEventListener('submit',e=>{
+ e.preventDefault();const c=$('code').value.trim().toLowerCase();
+ if(c.length<10){$('err').textContent='The code has 10 or more letters.';return}
+ code=c;try{localStorage.setItem('ct_code',code)}catch(x){}
+ $('login').style.display='none';watch();
+});
+$('logout').addEventListener('click',()=>showLogin(''));
+$('center').addEventListener('click',()=>{if(live)map.setView([live.lat,live.lon],16)});
+
+firebase.initializeApp(FB);
+firebase.database().ref('.info/serverTimeOffset').on('value',s=>serverOffset=s.val()||0);
+firebase.auth().signInAnonymously().then(()=>{
+ firebase.database().ref('.info/connected').on('value',s=>{if(!s.val())state('No internet','bad')});
+ if(code.length>=10)watch();else showLogin('');
+}).catch(()=>state('Cannot connect','bad'));
+setInterval(draw,5000);
+})();
+</script>
+</body>
+</html>

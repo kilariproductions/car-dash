@@ -93,6 +93,7 @@ textarea{display:block;width:100%;min-height:90px;margin-top:6px;border-radius:1
    <div class="card" id="speedbox">
     <div id="speed">--</div><div class="unit">km/h</div>
     <div id="gps">Location: <b>waiting</b></div>
+    <div id="net" class="hint" style="margin:4px 0 0">Online: connecting</div>
    </div>
   </div>
   <div>
@@ -167,6 +168,13 @@ textarea{display:block;width:100%;min-height:90px;margin-top:6px;border-radius:1
     <p class="hint">Saved only on this iPad. Nothing is sent anywhere.</p>
    </div>
    <div class="card" style="grid-column:1/-1">
+    <label>Online sync and live tracking</label>
+    <p style="margin:0;font-size:19px">Status: <b id="sStat">connecting</b></p>
+    <p style="margin:0;font-size:19px">Your car code: <b id="sCode" style="-webkit-user-select:text;user-select:text;letter-spacing:1px"></b></p>
+    <p class="hint" style="margin:0">Family open <b>kilariproductions.github.io/car-dash/track.html</b> and type this code to see the car live. Keep the code private.</p>
+    <div class="row"><label style="flex:1">Use a car code from another device<input id="sNewCode" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="10 or more letters"></label><button class="btn alt" id="sUseCode">Use code</button></div>
+   </div>
+   <div class="card" style="grid-column:1/-1">
     <label>Backup (fuel log, trip and settings)</label>
     <div class="row"><button class="btn" id="bCopy">Copy backup</button><button class="btn alt" id="bRestore">Restore from box</button></div>
     <textarea id="bBox" placeholder="Tap Copy backup, then paste it into Notes. To restore, paste a backup here and tap Restore from box."></textarea>
@@ -200,7 +208,8 @@ textarea{display:block;width:100%;min-height:90px;margin-top:6px;border-radius:1
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem('cd_'+k));return v??d}catch(e){return d}};
-const save=(k,v)=>{try{localStorage.setItem('cd_'+k,JSON.stringify(v))}catch(e){}};
+const store=(k,v)=>{try{localStorage.setItem('cd_'+k,JSON.stringify(v))}catch(e){}};
+const save=(k,v)=>{store(k,v);if(k==='cfg'||k==='fuel')markChanged()};
 const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),1800)};
 const pad=n=>String(n).padStart(2,'0');
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
@@ -264,7 +273,7 @@ function tick(){
 }
 
 /* location */
-let last=null,spd=null,fixAt=0,trip=load('trip',{on:false,start:0,acc:0,dist:0,max:0});
+let last=null,spd=null,fixAt=0,lastFix=null,trip=load('trip',{on:false,start:0,acc:0,dist:0,max:0});
 const R=6371000,rad=x=>x*Math.PI/180;
 function hav(a,b){const dl=rad(b.lat-a.lat),dn=rad(b.lon-a.lon);const h=Math.sin(dl/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
 function onPos(p){
@@ -280,6 +289,7 @@ function onPos(p){
  if(kmh!=null&&kmh<200&&c.accuracy<=100){spd=spd==null?kmh:spd*0.4+kmh*0.6;if(trip.on&&spd>trip.max)trip.max=spd;}
  if(!last||hav(last,now)>Math.max(12,now.a/3)||now.t-last.t>20000)last=now;
  const q=c.accuracy<=30?'good':c.accuracy<=100?'rough':'weak';
+ lastFix={lat:c.latitude,lon:c.longitude,acc:Math.round(c.accuracy)};
  $('gps').innerHTML='Location: <b>'+q+'</b> (about '+Math.round(c.accuracy)+' m)';
  drawSpeed();
  if(trip.on)save('trip',trip);
@@ -400,7 +410,62 @@ let lock=null;
 async function keepOn(){try{if('wakeLock' in navigator&&document.visibilityState==='visible'&&!lock){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null)}}catch(e){}}
 document.addEventListener('visibilitychange',keepOn);document.addEventListener('click',keepOn,{once:true});keepOn();
 
-[drawTiles,drawFuel,drawTrip,tick].forEach(f=>{try{f()}catch(e){window.onerror&&window.onerror(e.message,'',f.name)}});setInterval(()=>{try{tick()}catch(e){}},1000);
+
+/* online sync (Firebase) */
+const FB={apiKey:"AIzaSyBbGGjP324v14kW-IoxAWwT_8TkXxAcBaM",authDomain:"car-dash-b5fcf.firebaseapp.com",databaseURL:"https://car-dash-b5fcf-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"car-dash-b5fcf",storageBucket:"car-dash-b5fcf.firebasestorage.app",messagingSenderId:"1068330705907",appId:"1:1068330705907:web:b16d494ec5afa3dd6ae886"};
+var carRef=null,netOn=false,localAt=load('at',0);
+function genCode(){const a='abcdefghjkmnpqrstuvwxyz23456789';let r='';const b=new Uint8Array(12);crypto.getRandomValues(b);b.forEach(x=>r+=a[x%a.length]);return r}
+let code=load('code','');if(!code||code.length<10){code=genCode();store('code',code)}
+function setNet(t){$('net').textContent='Online: '+t;$('sStat').textContent=t}
+function markChanged(){localAt=Date.now();store('at',localAt);pushData()}
+function pushData(){if(carRef)carRef.child('data').set({cfg:cfg,fuel:fuel,at:localAt}).catch(()=>{})}
+function applyRemote(d){
+ cfg=Object.assign(cfg,d.cfg||{});
+ if(!Array.isArray(cfg.contacts))cfg.contacts=[];
+ while(cfg.contacts.length<4)cfg.contacts.push({n:'',p:''});
+ cfg.contacts=cfg.contacts.map(c=>({n:(c&&c.n)||'',p:(c&&c.p)||''}));
+ fuel=Array.isArray(d.fuel)?d.fuel.filter(Boolean):(d.fuel?Object.values(d.fuel):[]);
+ localAt=d.at;store('cfg',cfg);store('fuel',fuel);store('at',localAt);
+ drawTiles();drawFuel();applyNight();drawSpeed();
+}
+function connect(){
+ const db=firebase.database();
+ if(carRef)carRef.child('data').off();
+ carRef=db.ref('cars/'+code);
+ carRef.child('data').on('value',s=>{
+  const d=s.val();
+  if(d&&d.at>localAt)applyRemote(d);
+  else if(!d||d.at<localAt)pushData();
+ },()=>setNet('blocked (check car code)'));
+}
+function sendLive(){
+ if(!carRef||!netOn||!lastFix||Date.now()-fixAt>30000)return;
+ carRef.child('live').set({lat:lastFix.lat,lon:lastFix.lon,acc:lastFix.acc,spd:spd==null?null:Math.round(spd),at:firebase.database.ServerValue.TIMESTAMP,trip:{on:trip.on,dist:Math.round(trip.dist),max:Math.round(trip.max||0)}}).catch(()=>{});
+}
+function loadJs(src){return new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=no;document.head.appendChild(e)})}
+async function startSync(){
+ $('sCode').textContent=code;setNet('connecting');
+ try{
+  const v='https://www.gstatic.com/firebasejs/10.12.2/';
+  await loadJs(v+'firebase-app-compat.js');
+  await loadJs(v+'firebase-auth-compat.js');
+  await loadJs(v+'firebase-database-compat.js');
+  firebase.initializeApp(FB);
+  await firebase.auth().signInAnonymously();
+  firebase.database().ref('.info/connected').on('value',s=>{netOn=!!s.val();setNet(netOn?'on, synced':'offline, will sync later')});
+  connect();
+  setInterval(sendLive,15000);
+ }catch(e){setNet('not available (no internet?)');setTimeout(()=>{if(!carRef)startSync()},30000)}
+}
+$('sUseCode').addEventListener('click',()=>{
+ const c=$('sNewCode').value.trim().toLowerCase();
+ if(c.length<10){toast('Code must be 10 or more letters');return}
+ code=c;store('code',code);localAt=0;store('at',0);$('sCode').textContent=code;$('sNewCode').value='';
+ if(window.firebase&&firebase.apps.length)connect();
+ toast('Using this car code');
+});
+
+[drawTiles,drawFuel,drawTrip,tick,startSync].forEach(f=>{try{f()}catch(e){window.onerror&&window.onerror(e.message,'',f.name)}});setInterval(()=>{try{tick()}catch(e){}},1000);
 })();
 </script>
 </body>
