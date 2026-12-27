@@ -10,6 +10,7 @@
 <meta name="theme-color" content="#0d1013">
 <link rel="apple-touch-icon" href="icon.png">
 <title>Car Dash</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--bg:#0d1013;--panel:#181d22;--line:#262d34;--ink:#f2f4f6;--dim:#8b96a1;--acc:#2f9bff;--warn:#ff3b30;--ok:#34c759}
 body.night{--bg:#000;--panel:#0b0b0b;--line:#1a1a1a;--ink:#c9a27a;--dim:#6b5a48;--acc:#c9772f;--warn:#b3261e;--ok:#5c8a4a}
@@ -24,28 +25,41 @@ nav{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--
 nav button{height:64px;background:none;border:0;color:var(--dim);font-size:20px;font-weight:600}
 nav button.on{color:var(--acc)}
 button,input,select{font-family:inherit}
-/* home */
-#home.on{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px;height:100%}
+/* home, CarPlay style */
+#home.on{display:flex;flex-direction:column;gap:14px;height:100%}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px}
-#clock{font:700 clamp(48px,8vw,88px)/1 -apple-system,Helvetica,sans-serif;white-space:nowrap;letter-spacing:-2px;font-variant-numeric:tabular-nums}
-#date{color:var(--dim);font-size:20px;margin-top:6px}
-.left{display:flex;flex-direction:column;gap:16px}
-#speedbox{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
-#speed{font:800 150px/1 -apple-system,Helvetica,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-4px}
+.cp{flex:1;display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:14px;min-height:0}
+.mapwrap{position:relative;border-radius:22px;overflow:hidden;background:#1b2026;border:1px solid var(--line);min-height:300px}
+#map{position:absolute;inset:0;background:#1b2026}
+#map .leaflet-tile-pane{filter:invert(1) hue-rotate(195deg) brightness(.85) contrast(.9) saturate(.6)}
+body.night #map .leaflet-tile-pane{filter:invert(1) hue-rotate(195deg) brightness(.55) contrast(.9) saturate(.3)}
+#mapmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:20px;z-index:450;pointer-events:none;text-align:center;padding:20px}
+.spd{position:absolute;left:14px;bottom:14px;z-index:500;background:rgba(13,16,19,.88);border:1px solid var(--line);border-radius:20px;padding:10px 20px 12px;text-align:center;min-width:160px}
+body.night .spd{background:rgba(0,0,0,.9)}
+#speed{font:800 88px/1 -apple-system,Helvetica,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-3px}
 #speed.over{color:var(--warn)}
-#speed.none{color:var(--dim);letter-spacing:12px}
-.unit{color:var(--dim);font-size:22px}
-#gps{margin-top:10px;font-size:15px;color:var(--dim)}
+#speed.none{color:var(--dim);letter-spacing:10px}
+.unit{color:var(--dim);font-size:18px}
+.mapbtn{position:absolute;top:14px;z-index:500;height:52px;padding:0 20px;border-radius:26px;background:rgba(13,16,19,.88);border:1px solid var(--line);color:var(--ink);font-size:18px;font-weight:700;display:flex;align-items:center;gap:8px;text-decoration:none}
+.mapbtn svg{width:24px;height:24px;stroke:var(--acc);fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#openMaps{right:14px}#recenter{right:14px;top:78px;display:none}
+.side{display:flex;flex-direction:column;gap:14px;min-height:0}
+#clock{font:700 clamp(44px,6.4vw,76px)/1 -apple-system,Helvetica,sans-serif;white-space:nowrap;letter-spacing:-2px;font-variant-numeric:tabular-nums}
+#date{color:var(--dim);font-size:19px;margin-top:6px}
+#gps{margin-top:12px;font-size:15px;color:var(--dim)}
 #gps b{color:var(--ink)}
-.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-content:start}
-.tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;height:132px;border-radius:18px;background:var(--panel);border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:600;font-size:19px}
-.tile:active{transform:scale(.97);background:var(--line)}
-.tile svg{width:44px;height:44px;stroke:var(--acc);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.tile.big{grid-column:span 3;height:96px;flex-direction:row;font-size:22px;background:var(--acc);border-color:var(--acc);color:#fff}
-.tile.big svg{stroke:#fff}
-.calls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}
-.calls a{height:76px;font-size:18px;flex-direction:row}
-.calls a svg{width:30px;height:30px}
+.calls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-content:start}
+.ctile{display:flex;align-items:center;gap:12px;height:76px;padding:0 16px;border-radius:18px;background:var(--panel);border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:700;font-size:19px}
+.ctile i{flex:none;width:44px;height:44px;border-radius:22px;background:var(--ok);display:flex;align-items:center;justify-content:center}
+.ctile svg{width:24px;height:24px;stroke:#fff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.ctile span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ctile:active,.app:active{transform:scale(.96)}
+.dock{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:12px 10px}
+.app{display:flex;flex-direction:column;align-items:center;gap:7px;text-decoration:none;color:var(--ink);font-size:14px;font-weight:600;text-align:center}
+.app i{width:76px;height:76px;border-radius:20px;display:flex;align-items:center;justify-content:center}
+.app svg{width:40px;height:40px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.app span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.night .app i,body.night .ctile i{filter:saturate(.45) brightness(.7)}
 .hint{color:var(--dim);font-size:15px;margin:8px 2px}
 /* trip & fuel */
 h2{font-size:30px;line-height:1.1;margin:4px 0 16px}
@@ -67,6 +81,8 @@ td.x button{background:none;border:0;color:var(--warn);font-size:16px;height:44p
 .set{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .set .card{display:grid;gap:12px;align-content:start}
 .pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;border-radius:18px;background:var(--panel);border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:600}
+.tile:active{transform:scale(.97);background:var(--line)}
 .fam{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:16px}
 .fam .tile{height:150px;font-size:22px}
 .fam .tile b{display:block;width:64px;height:64px;border-radius:16px;color:#fff;font:800 30px/64px -apple-system,Helvetica,sans-serif;text-align:center}
@@ -76,8 +92,10 @@ textarea{display:block;width:100%;min-height:90px;margin-top:6px;border-radius:1
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:12px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none}
 #toast.show{opacity:1}
 @media (orientation:portrait),(max-width:800px){
- #home.on{grid-template-columns:minmax(0,1fr);height:auto}
- #speed{font-size:120px}
+ #home.on{height:auto}
+ .cp{grid-template-columns:minmax(0,1fr)}
+ .mapwrap{height:52vh}
+ .dock{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:14px}
  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
  .form,.set{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 }
@@ -88,19 +106,25 @@ textarea{display:block;width:100%;min-height:90px;margin-top:6px;border-radius:1
 <div id="app">
 <main>
  <section id="home" class="on">
-  <div class="left">
-   <div class="card"><div id="clock">--:--</div><div id="date"></div></div>
-   <div class="card" id="speedbox">
-    <div id="speed">--</div><div class="unit">km/h</div>
-    <div id="gps">Location: <b>waiting</b></div>
-    <div id="net" class="hint" style="margin:4px 0 0">Online: connecting</div>
+  <div class="cp">
+   <div class="mapwrap">
+    <div id="map"></div>
+    <div id="mapmsg">Waiting for location</div>
+    <a class="mapbtn" id="openMaps" href="maps://"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/></svg>Open Maps</a>
+    <button class="mapbtn" id="recenter" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Centre</button>
+    <div class="spd"><div id="speed" class="none">--</div><div class="unit">km/h</div></div>
+   </div>
+   <div class="side">
+    <div class="card">
+     <div id="clock">--:--</div><div id="date"></div>
+     <div id="gps">Location: <b>waiting</b></div>
+     <div id="net" class="hint" style="margin:4px 0 0">Online: connecting</div>
+    </div>
+    <div class="calls" id="calls"></div>
+    <p class="hint" id="callhint"></p>
    </div>
   </div>
-  <div>
-   <div class="tiles" id="tiles"></div>
-   <div class="calls tiles" id="calls"></div>
-   <p class="hint" id="callhint"></p>
-  </div>
+  <div class="dock" id="tiles"></div>
  </section>
 
  <section id="trip">
@@ -242,17 +266,18 @@ const musicName=()=>({ytm:'YouTube Music',spotify:'Spotify',apple:'Apple Music'}
 
 function drawTiles(){
  const t=[
-  {h:cfg.home?mapsUrl(cfg.home):'#',k:'home',n:cfg.home?'Go home':'Go home (add address in Setup)',big:1,id:'goHome'},
-  {h:mapsUrl(''),k:'map',n:cfg.maps==='google'?'Google Maps':'Maps'},
-  {h:musicUrl(),k:'music',n:musicName()},
-  {h:'whatsapp://',k:'chat',n:'WhatsApp'},
-  {h:'youtube://',k:'play',n:'YouTube'},
-  {h:cfg.maps==='google'?'maps://':'comgooglemaps://',k:'nav',n:cfg.maps==='google'?'Apple Maps':'Google Maps'},
-  {h:'facetime://',k:'phone',n:'Calls'}
+  {h:cfg.home?mapsUrl(cfg.home):'#',k:'home',n:cfg.home?'Go home':'Set home',c:'#ff9500',id:'goHome'},
+  {h:mapsUrl(''),k:'map',n:cfg.maps==='google'?'Google Maps':'Maps',c:'#2f7bff'},
+  {h:cfg.maps==='google'?'maps://':'comgooglemaps://',k:'nav',n:cfg.maps==='google'?'Apple Maps':'Google Maps',c:'#5856d6'},
+  {h:musicUrl(),k:'music',n:musicName(),c:'#ff2d55'},
+  {h:'whatsapp://',k:'chat',n:'WhatsApp',c:'#1fa855'},
+  {h:'youtube://',k:'play',n:'YouTube',c:'#e5281e'},
+  {h:'facetime://',k:'phone',n:'Calls',c:'#30a64a'}
  ];
- $('tiles').innerHTML=t.map(x=>'<a class="tile'+(x.big?' big':'')+'" href="'+esc(x.h)+'"'+(x.id?' id="'+x.id+'"':'')+'>'+svg(x.k)+'<span>'+esc(x.n)+'</span></a>').join('');
+ $('tiles').innerHTML=t.map(x=>'<a class="app" href="'+esc(x.h)+'"'+(x.id?' id="'+x.id+'"':'')+'><i style="background:'+x.c+'">'+svg(x.k)+'</i><span>'+esc(x.n)+'</span></a>').join('');
+ $('openMaps').href=mapsUrl('');
  const cs=cfg.contacts.filter(c=>c.n&&c.p);
- $('calls').innerHTML=cs.map(c=>'<a class="tile" href="tel:'+esc(c.p.replace(/[^\d+]/g,''))+'">'+svg('phone')+'<span>'+esc(c.n)+'</span></a>').join('');
+ $('calls').innerHTML=cs.map(c=>'<a class="ctile" href="tel:'+esc(c.p.replace(/[^\d+]/g,''))+'"><i>'+svg('phone')+'</i><span>'+esc(c.n)+'</span></a>').join('');
  $('callhint').textContent=cs.length?'':'Add up to 4 quick call contacts in Setup.';
  const g=$('goHome');if(!cfg.home)g.addEventListener('click',e=>{e.preventDefault();show('setup')});
 }
@@ -262,6 +287,7 @@ function show(s){
  document.querySelectorAll('section').forEach(e=>e.classList.toggle('on',e.id===s));
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.s===s));
  if(s==='setup')fillSetup();
+ if(s==='home'&&lmap)setTimeout(()=>lmap.invalidateSize(),50);
 }
 $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.s)});
 
@@ -295,6 +321,7 @@ function onPos(p){
  if(!last||hav(last,now)>Math.max(12,now.a/3)||now.t-last.t>20000)last=now;
  const q=c.accuracy<=30?'good':c.accuracy<=100?'rough':'weak';
  lastFix={lat:c.latitude,lon:c.longitude,acc:Math.round(c.accuracy)};
+ updMap();
  $('gps').innerHTML='Location: <b>'+q+'</b> (about '+Math.round(c.accuracy)+' m)';
  drawSpeed();
  if(trip.on)save('trip',trip);
@@ -416,6 +443,27 @@ async function keepOn(){try{if('wakeLock' in navigator&&document.visibilityState
 document.addEventListener('visibilitychange',keepOn);document.addEventListener('click',keepOn,{once:true});keepOn();
 
 
+/* live mini map */
+var lmap=null,lmark=null,lcirc=null,follow=true,followT=0;
+function updMap(){
+ if(!lmap||!lastFix)return;
+ const p=[lastFix.lat,lastFix.lon];
+ if(!lmark){lmark=L.circleMarker(p,{radius:11,color:'#fff',weight:3,fillColor:'#2f9bff',fillOpacity:1}).addTo(lmap);lcirc=L.circle(p,{radius:lastFix.acc,color:'#2f9bff',weight:1,fillOpacity:.12,interactive:false}).addTo(lmap);lmap.setView(p,16)}
+ else{lmark.setLatLng(p);lcirc.setLatLng(p).setRadius(lastFix.acc);if(follow)lmap.panTo(p,{animate:true})}
+ $('mapmsg').style.display='none';
+}
+function startMap(){
+ loadJs('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js').then(()=>{
+  lmap=L.map('map',{zoomControl:false,attributionControl:true}).setView([20.6,79],5);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(lmap);
+  lmap.on('dragstart',()=>{follow=false;$('recenter').style.display='flex';clearTimeout(followT);followT=setTimeout(recenter,20000)});
+  new ResizeObserver(()=>lmap.invalidateSize()).observe($('map'));
+  updMap();
+ },()=>{$('mapmsg').textContent='Map needs internet'});
+}
+function recenter(){follow=true;$('recenter').style.display='none';if(lmap&&lastFix)lmap.setView([lastFix.lat,lastFix.lon],16)}
+$('recenter').addEventListener('click',recenter);
+
 /* online sync (Firebase) */
 const FB={apiKey:"AIzaSyBbGGjP324v14kW-IoxAWwT_8TkXxAcBaM",authDomain:"car-dash-b5fcf.firebaseapp.com",databaseURL:"https://car-dash-b5fcf-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"car-dash-b5fcf",storageBucket:"car-dash-b5fcf.firebasestorage.app",messagingSenderId:"1068330705907",appId:"1:1068330705907:web:b16d494ec5afa3dd6ae886"};
 var carRef=null,netOn=false,isOwner=false,localAt=load('at',0);
@@ -504,7 +552,7 @@ $('sNewCar').addEventListener('click',async()=>{
  connect();toast('New car code made. Give it to family again');
 });
 
-[drawTiles,drawFuel,drawTrip,tick,startSync].forEach(f=>{try{f()}catch(e){window.onerror&&window.onerror(e.message,'',f.name)}});setInterval(()=>{try{tick()}catch(e){}},1000);
+[drawTiles,drawFuel,drawTrip,tick,startMap,startSync].forEach(f=>{try{f()}catch(e){window.onerror&&window.onerror(e.message,'',f.name)}});setInterval(()=>{try{tick()}catch(e){}},1000);
 })();
 </script>
 </body>
