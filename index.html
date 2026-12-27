@@ -172,7 +172,12 @@ textarea{display:block;width:100%;min-height:90px;margin-top:6px;border-radius:1
     <p style="margin:0;font-size:19px">Status: <b id="sStat">connecting</b></p>
     <p style="margin:0;font-size:19px">Your car code: <b id="sCode" style="-webkit-user-select:text;user-select:text;letter-spacing:1px"></b></p>
     <p class="hint" style="margin:0">Family open <b>kilariproductions.github.io/car-dash/track.html</b> and type this code to see the car live. Keep the code private.</p>
-    <div class="row"><label style="flex:1">Use a car code from another device<input id="sNewCode" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="10 or more letters"></label><button class="btn alt" id="sUseCode">Use code</button></div>
+    <p style="margin:0;font-size:19px">Owner: <b id="sOwner">checking</b></p>
+    <div class="row"><label style="flex:1">Owner PIN (4 to 8 digits)<input id="sPin" type="password" inputmode="numeric" autocomplete="off" maxlength="8"></label><button class="btn" id="sUnlock">Set or unlock</button></div>
+    <p class="hint" style="margin:0">The first PIN you save becomes the owner PIN. Only a device unlocked with it can save data or change the car code. Family can only look.</p>
+    <div class="row"><label style="flex:1">New PIN (to change it)<input id="sPin2" type="password" inputmode="numeric" autocomplete="off" maxlength="8"></label><button class="btn alt" id="sChangePin">Change PIN</button></div>
+    <div class="row"><label style="flex:1">Use a car code from another device (needs owner PIN above)<input id="sNewCode" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="10 or more letters"></label><button class="btn alt" id="sUseCode">Use code</button></div>
+    <div class="row"><button class="btn alt" id="sNewCar">Make a new car code (stops old code working)</button></div>
    </div>
    <div class="card" style="grid-column:1/-1">
     <label>Backup (fuel log, trip and settings)</label>
@@ -413,12 +418,17 @@ document.addEventListener('visibilitychange',keepOn);document.addEventListener('
 
 /* online sync (Firebase) */
 const FB={apiKey:"AIzaSyBbGGjP324v14kW-IoxAWwT_8TkXxAcBaM",authDomain:"car-dash-b5fcf.firebaseapp.com",databaseURL:"https://car-dash-b5fcf-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"car-dash-b5fcf",storageBucket:"car-dash-b5fcf.firebasestorage.app",messagingSenderId:"1068330705907",appId:"1:1068330705907:web:b16d494ec5afa3dd6ae886"};
-var carRef=null,netOn=false,localAt=load('at',0);
+var carRef=null,netOn=false,isOwner=false,localAt=load('at',0);
 function genCode(){const a='abcdefghjkmnpqrstuvwxyz23456789';let r='';const b=new Uint8Array(12);crypto.getRandomValues(b);b.forEach(x=>r+=a[x%a.length]);return r}
 let code=load('code','');if(!code||code.length<10){code=genCode();store('code',code)}
-function setNet(t){$('net').textContent='Online: '+t;$('sStat').textContent=t}
+function setNet(t){if(netOn&&!isOwner&&t.indexOf('on')===0)t='on, locked (enter owner PIN in Setup)';$('net').textContent='Online: '+t;$('sStat').textContent=t}
+function setOwner(v){isOwner=v;$('sOwner').textContent=v?'this device (unlocked)':'locked, enter owner PIN';setNet(netOn?'on, synced':'offline, will sync later')}
+const pinOk=p=>/^\d{4,8}$/.test(p);
+async function verify(c,p){try{await firebase.database().ref('owners/'+c+'/'+firebase.auth().currentUser.uid).set(p);return true}catch(e){return false}}
+async function create(c,p){try{await firebase.database().ref('pins/'+c).set(p);return await verify(c,p)}catch(e){return false}}
+function checkOwner(){if(carRef)carRef.child('seen').set(firebase.database.ServerValue.TIMESTAMP).then(()=>{setOwner(true);pushData()},()=>setOwner(false))}
 function markChanged(){localAt=Date.now();store('at',localAt);pushData()}
-function pushData(){if(carRef)carRef.child('data').set({cfg:cfg,fuel:fuel,at:localAt}).catch(()=>{})}
+function pushData(){if(carRef&&isOwner)carRef.child('data').set({cfg:cfg,fuel:fuel,at:localAt}).catch(()=>setOwner(false))}
 function applyRemote(d){
  cfg=Object.assign(cfg,d.cfg||{});
  if(!Array.isArray(cfg.contacts))cfg.contacts=[];
@@ -437,9 +447,10 @@ function connect(){
   if(d&&d.at>localAt)applyRemote(d);
   else if(!d||d.at<localAt)pushData();
  },()=>setNet('blocked (check car code)'));
+ checkOwner();
 }
 function sendLive(){
- if(!carRef||!netOn||!lastFix||Date.now()-fixAt>30000)return;
+ if(!carRef||!netOn||!isOwner||!lastFix||Date.now()-fixAt>30000)return;
  carRef.child('live').set({lat:lastFix.lat,lon:lastFix.lon,acc:lastFix.acc,spd:spd==null?null:Math.round(spd),at:firebase.database.ServerValue.TIMESTAMP,trip:{on:trip.on,dist:Math.round(trip.dist),max:Math.round(trip.max||0)}}).catch(()=>{});
 }
 function loadJs(src){return new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=no;document.head.appendChild(e)})}
@@ -457,12 +468,37 @@ async function startSync(){
   setInterval(sendLive,15000);
  }catch(e){setNet('not available (no internet?)');setTimeout(()=>{if(!carRef)startSync()},30000)}
 }
-$('sUseCode').addEventListener('click',()=>{
- const c=$('sNewCode').value.trim().toLowerCase();
+const fbReady=()=>window.firebase&&firebase.apps.length&&firebase.auth().currentUser;
+$('sUnlock').addEventListener('click',async()=>{
+ const p=$('sPin').value.trim();if(!pinOk(p)){toast('PIN must be 4 to 8 digits');return}
+ if(!fbReady()){toast('Not online yet');return}
+ if(await verify(code,p)||(!isOwner&&await create(code,p))){$('sPin').value='';toast('Unlocked. This device is the owner');checkOwner()}else toast('Wrong PIN');
+});
+$('sChangePin').addEventListener('click',async()=>{
+ const p=$('sPin').value.trim(),n=$('sPin2').value.trim();
+ if(!pinOk(p)||!pinOk(n)){toast('Type the old PIN above and a new PIN, 4 to 8 digits');return}
+ if(!fbReady()){toast('Not online yet');return}
+ if(!await verify(code,p)){toast('Wrong PIN');return}
+ try{await firebase.database().ref('pins/'+code).set(n);$('sPin').value='';$('sPin2').value='';toast('PIN changed')}catch(e){toast('Could not change PIN')}
+});
+$('sUseCode').addEventListener('click',async()=>{
+ const c=$('sNewCode').value.trim().toLowerCase(),p=$('sPin').value.trim();
  if(c.length<10){toast('Code must be 10 or more letters');return}
- code=c;store('code',code);localAt=0;store('at',0);$('sCode').textContent=code;$('sNewCode').value='';
- if(window.firebase&&firebase.apps.length)connect();
- toast('Using this car code');
+ if(!pinOk(p)){toast('Type the owner PIN first');return}
+ if(!fbReady()){toast('Not online yet');return}
+ if(!await verify(c,p)){toast('Wrong PIN for that code');return}
+ code=c;store('code',code);localAt=0;store('at',0);$('sCode').textContent=code;$('sNewCode').value='';$('sPin').value='';
+ connect();toast('Using this car code');
+});
+$('sNewCar').addEventListener('click',async()=>{
+ const p=$('sPin').value.trim();if(!pinOk(p)){toast('Type the owner PIN first');return}
+ if(!fbReady()){toast('Not online yet');return}
+ if(!await verify(code,p)){toast('Wrong PIN');return}
+ const old=code,c=genCode();
+ if(!await create(c,p)){toast('Could not make a new code');return}
+ try{await firebase.database().ref('cars/'+old).remove()}catch(e){}
+ code=c;store('code',code);$('sCode').textContent=code;$('sPin').value='';
+ connect();toast('New car code made. Give it to family again');
 });
 
 [drawTiles,drawFuel,drawTrip,tick,startSync].forEach(f=>{try{f()}catch(e){window.onerror&&window.onerror(e.message,'',f.name)}});setInterval(()=>{try{tick()}catch(e){}},1000);
