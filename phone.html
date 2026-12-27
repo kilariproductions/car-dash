@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Car GPS">
+<meta name="theme-color" content="#000000">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Car GPS</title>
+<style>
+:root{--bg:#000;--panel:#1c1c1e;--line:#2c2c2e;--ink:#fff;--dim:#8e8e93;--acc:#0a84ff;--ok:#30d158;--warn:#ff9f0a;--bad:#ff453a}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,"SF Pro Text",Helvetica,Arial,sans-serif;
+ padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px);display:flex;flex-direction:column;gap:14px;-webkit-user-select:none;user-select:none}
+h1{margin:0;font-size:28px;font-weight:700}
+.sub{color:var(--dim);font-size:15px;margin-top:-8px}
+.card{background:var(--panel);border-radius:18px;padding:16px}
+label{display:block;color:var(--dim);font-size:15px;margin-bottom:12px}
+input{display:block;width:100%;margin-top:6px;height:50px;border-radius:12px;border:1px solid var(--line);background:#000;color:var(--ink);font-size:20px;padding:0 14px}
+button{width:100%;height:56px;border:0;border-radius:14px;background:var(--acc);color:#fff;font-size:19px;font-weight:600}
+button.stop{background:var(--bad)}
+button.ghost{background:var(--line);height:44px;font-size:16px}
+#run{display:none;flex:1;flex-direction:column;gap:14px}
+.state{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:600}
+.dot{width:14px;height:14px;border-radius:50%;background:var(--dim)}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}
+.spd{font:700 120px/1 -apple-system,"SF Pro Display",Helvetica,sans-serif;font-variant-numeric:tabular-nums;text-align:center;letter-spacing:-3px}
+.unit{text-align:center;color:var(--dim);font-size:20px;margin-top:-6px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.row .v{font-size:24px;font-weight:600}
+.l{color:var(--dim);font-size:14px}
+.note{color:var(--dim);font-size:14px}
+#msg{color:var(--warn);font-size:15px;min-height:20px}
+.sp{flex:1}
+</style>
+</head>
+<body>
+<h1>Car GPS</h1>
+<div class="sub">Sends this iPhone's GPS to Car Dash on the iPad.</div>
+
+<div id="setup" class="card">
+ <label>Car code (Car Dash &gt; Setup)<input id="code" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+ <label>Owner PIN<input id="pin" type="password" inputmode="numeric" autocomplete="off"></label>
+ <button id="go">Connect</button>
+ <div id="msg"></div>
+</div>
+
+<div id="run">
+ <div class="card">
+  <div class="state"><span class="dot" id="dot"></span><span id="st">Starting</span></div>
+  <div class="note" id="st2">&nbsp;</div>
+ </div>
+ <div class="card">
+  <div class="spd" id="spd">0</div>
+  <div class="unit">km/h</div>
+ </div>
+ <div class="card row">
+  <div><div class="l">GPS accuracy</div><div class="v" id="acc">--</div></div>
+  <div><div class="l">Last sent</div><div class="v" id="sent">--</div></div>
+ </div>
+ <div class="note">Keep this page open with the screen on while you drive. The iPad switches to this GPS by itself when it is better.</div>
+ <div class="sp"></div>
+ <button id="toggle" class="stop">Stop sending</button>
+ <button id="forget" class="ghost">Use a different car code</button>
+</div>
+
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+const FB={apiKey:"AIzaSyBbGGjP324v14kW-IoxAWwT_8TkXxAcBaM",authDomain:"car-dash-b5fcf.firebaseapp.com",databaseURL:"https://car-dash-b5fcf-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"car-dash-b5fcf"};
+const load=(k,d)=>{try{const v=localStorage.getItem('cg_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}};
+const store=(k,v)=>{try{localStorage.setItem('cg_'+k,JSON.stringify(v))}catch(e){}};
+let code=load('code',''),ok=load('ok',false),ref=null,watch=null,sending=false,lastSent=0,lastFix=null,netOn=false,lock=null;
+function loadJs(s){return new Promise((y,n)=>{const e=document.createElement('script');e.src=s;e.onload=y;e.onerror=n;document.head.appendChild(e)})}
+async function fb(){
+ if(window.firebase&&firebase.apps.length)return;
+ const v='https://www.gstatic.com/firebasejs/10.12.2/';
+ await loadJs(v+'firebase-app-compat.js');
+ await Promise.all([loadJs(v+'firebase-auth-compat.js'),loadJs(v+'firebase-database-compat.js')]);
+ firebase.initializeApp(FB);
+ await firebase.auth().signInAnonymously();
+ firebase.database().ref('.info/connected').on('value',s=>{netOn=!!s.val();draw()});
+}
+function state(cls,t,t2){$('dot').className='dot '+cls;$('st').textContent=t;$('st2').innerHTML=t2||'&nbsp;'}
+function draw(){
+ if(!sending){state('','Stopped','Tap Start to send GPS again.');return}
+ if(!netOn){state('bad','No internet','Turn on mobile data. GPS is saved and sent when online.');return}
+ if(!lastFix){state('warn','Finding GPS','Allow location for Safari if asked.');return}
+ const age=(Date.now()-lastFix.t)/1000;
+ if(age>15){state('bad','GPS lost','No GPS for '+Math.round(age)+' s. Go where the sky is open.');return}
+ const a=lastFix.acc;
+ state(a<=20?'ok':a<=60?'warn':'bad','Sending to iPad',a<=20?'Strong GPS':a<=60?'Fair GPS':'Weak GPS');
+}
+async function wake(){try{if('wakeLock' in navigator&&!document.hidden){lock=await navigator.wakeLock.request('screen')}}catch(e){}}
+function onPos(p){
+ const c=p.coords;
+ lastFix={lat:c.latitude,lon:c.longitude,acc:Math.round(c.accuracy),spd:(c.speed!=null&&c.speed>=0)?c.speed:null,hd:(c.heading!=null&&c.heading>=0)?Math.round(c.heading):null,t:Date.now()};
+ $('spd').textContent=lastFix.spd==null?'0':Math.round(lastFix.spd*3.6);
+ $('acc').textContent=lastFix.acc+' m';
+ send();draw();
+}
+function send(){
+ if(!sending||!ref||!lastFix)return;
+ if(Date.now()-lastSent<900)return;
+ lastSent=Date.now();
+ ref.set({lat:lastFix.lat,lon:lastFix.lon,acc:lastFix.acc,spd:lastFix.spd,hd:lastFix.hd,at:firebase.database.ServerValue.TIMESTAMP}).catch(()=>state('bad','Not allowed','Check the car code and PIN.'));
+}
+function start(){
+ sending=true;$('toggle').textContent='Stop sending';$('toggle').className='stop';
+ if(watch!=null)navigator.geolocation.clearWatch(watch);
+ watch=navigator.geolocation.watchPosition(onPos,e=>state('bad',e.code===1?'Location not allowed':'No GPS',e.code===1?'Settings &gt; Privacy &amp; Security &gt; Location Services &gt; Safari Websites &gt; While Using':''),{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+ wake();draw();
+}
+function stop(){
+ sending=false;if(watch!=null)navigator.geolocation.clearWatch(watch);watch=null;
+ if(lock){lock.release().catch(()=>{});lock=null}
+ if(ref)ref.remove().catch(()=>{});
+ $('toggle').textContent='Start sending';$('toggle').className='';draw();
+}
+function showRun(){$('setup').style.display='none';$('run').style.display='flex';ref=firebase.database().ref('cars/'+code+'/gps');start()}
+$('go').addEventListener('click',async()=>{
+ const c=$('code').value.trim().toLowerCase(),p=$('pin').value.trim();
+ if(c.length<10){$('msg').textContent='Car code is 10 or more letters. Find it in Car Dash > Setup.';return}
+ if(!/^\d{4,8}$/.test(p)){$('msg').textContent='PIN is 4 to 8 digits.';return}
+ $('msg').textContent='Connecting...';
+ try{await fb()}catch(e){$('msg').textContent='No internet. Try again.';return}
+ try{await firebase.database().ref('owners/'+c+'/'+firebase.auth().currentUser.uid).set(p)}catch(e){$('msg').textContent='Wrong car code or PIN.';return}
+ code=c;store('code',c);store('ok',true);$('pin').value='';$('msg').textContent='';showRun();
+});
+$('toggle').addEventListener('click',()=>sending?stop():start());
+$('forget').addEventListener('click',()=>{stop();store('ok',false);store('code','');ok=false;$('run').style.display='none';$('setup').style.display='block';$('code').value=''});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&sending){wake();start()}});
+setInterval(()=>{draw();if(lastSent){const a=Math.round((Date.now()-lastSent)/1000);$('sent').textContent=a<2?'now':a+' s ago'}},1000);
+$('code').value=code;
+if(code&&ok){fb().then(showRun,()=>{$('msg').textContent='No internet. Try again.'})}
+})();
+</script>
+</body>
+</html>

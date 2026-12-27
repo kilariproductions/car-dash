@@ -317,6 +317,8 @@ textarea{display:block;width:100%;min-height:90px;margin-top:6px;border-radius:1
     <label>Speed warning above, km/h<input type="number" inputmode="numeric" id="sLimit" placeholder="80"></label>
     <label>Icon style<select id="sIcons"><option value="apple">Apple (rounded squares)</option><option value="android">Google / Android (round, Material colours)</option></select></label>
     <label>Appearance<select id="sNight"><option value="auto">Automatic (light by day, dark after sunset)</option><option value="light">Always light</option><option value="dark">Always dark</option></select></label>
+    <label>Location source<select id="sGps"><option value="auto">Automatic (uses the better signal)</option><option value="phone">iPhone GPS only</option><option value="ipad">iPad only</option></select></label>
+    <p class="hint">For iPhone GPS: on your iPhone, open <b>kilariproductions.github.io/car-dash/phone.html</b> in Safari, type the car code and PIN, and keep it open while driving.</p>
    </div>
    <div class="card">
     <label>Quick call contacts (calls go through your iPhone)</label>
@@ -384,7 +386,7 @@ const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('show');clear
 const pad=n=>String(n).padStart(2,'0');
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 
-let cfg=Object.assign({home:'',maps:'google',music:'ytm',limit:80,night:'auto',contacts:[{n:'',p:''},{n:'',p:''},{n:'',p:''},{n:'',p:''}],custom:[]},load('cfg',{}));
+let cfg=Object.assign({home:'',maps:'google',music:'ytm',limit:80,night:'auto',gps:'auto',contacts:[{n:'',p:''},{n:'',p:''},{n:'',p:''},{n:'',p:''}],custom:[]},load('cfg',{}));
 
 const I={
  nav:'<path d="M3 11l18-8-8 18-2-8-8-2z"/>',
@@ -532,7 +534,35 @@ function tick(){
 let last=null,spd=null,fixAt=0,lastFix=null,trip=load('trip',{on:false,start:0,acc:0,dist:0,max:0});
 const R=6371000,rad=x=>x*Math.PI/180;
 function hav(a,b){const dl=rad(b.lat-a.lat),dn=rad(b.lon-a.lon);const h=Math.sin(dl/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
-function onPos(p){
+let padFix=null,phoneFix=null,src='ipad',srvOff=0;
+function onPos(p){padFix={p:p,at:Date.now(),acc:p.coords.accuracy};if(choose()==='ipad')useFix(p)}
+function onPhone(v){
+ if(!v||typeof v.lat!=='number'){phoneFix=null;choose();return}
+ const age=Math.max(0,Date.now()+srvOff-(v.at||0));
+ if(age>8000)return;
+ const t=Date.now()-age;
+ if(phoneFix&&phoneFix.at>=t)return;
+ const p={coords:{latitude:v.lat,longitude:v.lon,accuracy:v.acc||50,speed:(typeof v.spd==='number')?v.spd:null},timestamp:t};
+ phoneFix={p:p,at:t,acc:v.acc||50};
+ if(choose()==='phone')useFix(p);
+}
+function choose(){
+ const now=Date.now(),mode=cfg.gps||'auto';
+ const ph=phoneFix&&now-phoneFix.at<6000,pd=padFix&&now-padFix.at<12000;
+ let s=src;
+ if(mode==='phone')s='phone';
+ else if(mode==='ipad')s='ipad';
+ else if(src==='phone')s=(ph&&(!pd||phoneFix.acc<=padFix.acc+30))?'phone':(pd?'ipad':(ph?'phone':'ipad'));
+ else s=(ph&&(!pd||phoneFix.acc<padFix.acc-5))?'phone':'ipad';
+ if(s!==src){
+  src=s;hist.length=0;last=null;
+  const f=s==='phone'?phoneFix:padFix;
+  toast(s==='phone'?'Switched to iPhone GPS (better signal)':'Switched to iPad location');
+  if(f&&now-f.at<12000)useFix(f.p);
+ }
+ return s;
+}
+function useFix(p){
  const c=p.coords,now={lat:c.latitude,lon:c.longitude,t:p.timestamp,a:c.accuracy};
  let kmh=null;fixAt=Date.now();
  if(c.speed!=null&&c.speed>=0)kmh=c.speed*3.6;
@@ -554,7 +584,7 @@ function onPos(p){
  const q=c.accuracy<=30?'good':c.accuracy<=100?'rough':'weak';
  lastFix={lat:c.latitude,lon:c.longitude,acc:Math.round(c.accuracy)};
  updMap();try{svcTick()}catch(e){}
- fixQ='<b>'+q+'</b> (about '+Math.round(c.accuracy)+' m)';fixN++;showFix();
+ fixQ=(src==='phone'?'<b class="srcp">iPhone GPS</b> · ':'iPad · ')+'<b>'+q+'</b> (about '+Math.round(c.accuracy)+' m)';fixN++;showFix();
  drawSpeed();
  if(trip.on)save('trip',trip);
 }
@@ -586,11 +616,13 @@ startGeo();
 setInterval(()=>{
  showFix();
  if(document.hidden||!('geolocation' in navigator))return;
- const a=Date.now()-(fixAt||0);
+ const a=Date.now()-(padFix?padFix.at:0);
  if(a>4000)navigator.geolocation.getCurrentPosition(onPos,()=>{},{enableHighAccuracy:true,maximumAge:0,timeout:9000});
  if(a>20000)startGeo();
 },5000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)startGeo()});
+setInterval(()=>{try{choose()}catch(e){}},1000);
+if(location.hostname==='localhost')window.__cd={onPhone:onPhone,src:()=>src};
 addEventListener('pageshow',startGeo);
 
 /* trip */
@@ -683,12 +715,12 @@ bR.addEventListener('click',()=>{
 function fillSetup(){
  const cu=(cfg.custom||[]).slice(0,4);while(cu.length<4)cu.push({n:'',u:''});
  $('sCustom').innerHTML=cu.map((c,i)=>'<div class="pair"><input id="un'+i+'" placeholder="Name" maxlength="20" value="'+esc(c.n)+'"><input id="uu'+i+'" type="url" autocapitalize="off" placeholder="Link, e.g. instagram:// or www.site.com" value="'+esc(c.u)+'"></div>').join('');
- $('sIcons').value=cfg.icons==='android'?'android':'apple';$('sHome').value=cfg.home;$('sMaps').value=cfg.maps;$('sMusic').value=cfg.music;$('sLimit').value=cfg.limit||'';$('sNight').value=cfg.night;
+ $('sIcons').value=cfg.icons==='android'?'android':'apple';$('sHome').value=cfg.home;$('sMaps').value=cfg.maps;$('sMusic').value=cfg.music;$('sLimit').value=cfg.limit||'';$('sNight').value=cfg.night;$('sGps').value=cfg.gps||'auto';
  $('sContacts').innerHTML=cfg.contacts.map((c,i)=>'<div class="pair"><input id="cn'+i+'" placeholder="Name" value="'+esc(c.n)+'"><input id="cp'+i+'" type="tel" placeholder="Phone number" value="'+esc(c.p)+'"></div>').join('');
 }
 $('sSave').addEventListener('click',()=>{
  cfg.home=$('sHome').value.trim();cfg.maps=$('sMaps').value;cfg.music=$('sMusic').value;
- cfg.limit=+$('sLimit').value||0;cfg.night=$('sNight').value;cfg.icons=$('sIcons').value;
+ cfg.limit=+$('sLimit').value||0;cfg.night=$('sNight').value;cfg.gps=$('sGps').value;cfg.icons=$('sIcons').value;
  cfg.contacts=cfg.contacts.map((c,i)=>({n:$('cn'+i).value.trim(),p:$('cp'+i).value.trim()}));
  cfg.custom=[0,1,2,3].map(i=>({n:$('un'+i).value.trim(),u:$('uu'+i).value.trim()})).filter(c=>c.n||c.u);
  if(cfg.custom.some(c=>c.u&&!safeUrl(c.u)))toast('One link was not allowed and is hidden');
@@ -846,13 +878,14 @@ function applyRemote(d){
 }
 function connect(){
  const db=firebase.database();
- if(carRef)carRef.child('data').off();
+ if(carRef){carRef.child('data').off();carRef.child('gps').off()}
  carRef=db.ref('cars/'+code);
  carRef.child('data').on('value',s=>{
   const d=s.val();
   if(d&&d.at>localAt)applyRemote(d);
   else if(!d||d.at<localAt)pushData();
  },()=>setNet('blocked (check car code)'));
+ carRef.child('gps').on('value',s=>onPhone(s.val()),()=>{});
  checkOwner();
 }
 var sentAt=0,sentFix=0;
@@ -871,6 +904,7 @@ async function startSync(){
   await Promise.all([loadJs(v+'firebase-auth-compat.js'),loadJs(v+'firebase-database-compat.js')]);
   firebase.initializeApp(FB);
   await firebase.auth().signInAnonymously();
+  firebase.database().ref('.info/serverTimeOffset').on('value',s=>{srvOff=s.val()||0});
   firebase.database().ref('.info/connected').on('value',s=>{netOn=!!s.val();setNet(netOn?'on, synced':'offline, will sync later')});
   connect();
   setInterval(sendLive,1000);
