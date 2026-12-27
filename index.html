@@ -37,13 +37,25 @@ html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,"SF Pro Text",Helvetica,Arial,sans-serif;-webkit-user-select:none;user-select:none;overflow:hidden;
  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 #app{display:flex;flex-direction:row;height:100%}
-#rail{width:100px;flex:none;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;padding:16px 0 18px;gap:16px}
+#rail{width:100px;flex:none;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;padding:14px 0 14px;gap:10px;overflow-y:auto;scrollbar-width:none}
+#rail::-webkit-scrollbar{display:none}
+.rsep{width:44px;height:1px;background:var(--line);flex:none;margin:2px 0}
+.rapp .ltr{font-size:28px}
+#themeBtn{flex:none;width:60px;border:0;background:none;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;font-weight:700;padding:0}
+#themeBtn i{width:56px;height:40px;border-radius:20px;background:var(--line);display:flex;align-items:center;justify-content:center}
+#themeBtn svg{width:24px;height:24px;stroke:var(--ink);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #rtime{font:700 22px/1 -apple-system,Helvetica,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.5px}
 #rnet{width:10px;height:10px;border-radius:5px;background:var(--dim);margin-top:-8px}
 #rnet.on{background:var(--ok)}
+#rnet{display:none}
+#rsig{display:flex;align-items:flex-end;gap:3px;height:16px;margin-top:-4px;flex:none}
+#rsig i{width:5px;border-radius:1.5px;background:var(--line)}
+#rsig i:nth-child(1){height:5px}#rsig i:nth-child(2){height:8px}#rsig i:nth-child(3){height:12px}#rsig i:nth-child(4){height:16px}
+#rsig.b1 i:nth-child(-n+1),#rsig.b2 i:nth-child(-n+2),#rsig.b3 i:nth-child(-n+3),#rsig.b4 i:nth-child(-n+4){background:var(--ink)}
+#rsig.off i{background:var(--warn);opacity:.5}
 .rapp{display:block;text-decoration:none}
-.rapp i,#gridBtn{width:64px;height:64px;border-radius:17px;display:flex;align-items:center;justify-content:center;border:0}
-.rapp svg,#gridBtn svg{width:34px;height:34px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.rapp i,#gridBtn{width:56px;height:56px;border-radius:15px;flex:none;display:flex;align-items:center;justify-content:center;border:0}
+.rapp svg,#gridBtn svg{width:30px;height:30px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #rail .sp{flex:1}
 #gridBtn{background:var(--line)}
 #gridBtn svg{stroke:var(--ink)}
@@ -136,8 +148,8 @@ textarea{display:block;width:100%;min-height:90px;margin-top:6px;border-radius:1
 #toast.show{opacity:1}
 @media (orientation:portrait),(max-width:800px){
  #app{flex-direction:column}
- #rail{order:2;width:auto;height:88px;flex-direction:row;justify-content:space-around;border-right:0;border-top:1px solid var(--line);padding:0 12px}
- #rail .sp,#rnet{display:none}
+ #rail{order:2;width:auto;height:88px;flex-direction:row;justify-content:space-around;overflow-x:auto;overflow-y:hidden;border-right:0;border-top:1px solid var(--line);padding:0 12px}
+ #rail .sp,#rnet,.rsep{display:none}
  .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
  #home.on{height:auto}
  .cp{grid-template-columns:minmax(0,1fr)}
@@ -168,8 +180,10 @@ textarea{display:block;width:100%;min-height:90px;margin-top:6px;border-radius:1
 <div id="app">
 <aside id="rail">
  <div id="rtime">--:--</div><div id="rnet" title="Online"></div>
+ <div id="rsig" aria-label="Internet signal"><i></i><i></i><i></i><i></i></div>
  <div id="rapps" style="display:contents"></div>
  <div class="sp"></div>
+ <button id="themeBtn" type="button"></button>
  <button id="gridBtn" type="button" aria-label="All apps"></button>
 </aside>
 <main>
@@ -339,6 +353,9 @@ const I={
  fuel:'<path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16"/><path d="M3 21h12M6 8h6"/><path d="M14 9h2a2 2 0 0 1 2 2v6a1 1 0 0 0 2 0V8l-3-3"/>',
  tv:'<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/>',
  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
+ sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+ moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+ auto:'<circle cx="12" cy="12" r="8"/><path d="M12 4v16a8 8 0 0 0 0-16z" fill="currentColor"/>',
  grid:'<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/>',
  dash:'<rect x="3" y="4" width="11" height="16" rx="2"/><rect x="16" y="4" width="5" height="7" rx="1.5"/><rect x="16" y="13" width="5" height="7" rx="1.5"/>'
 };
@@ -378,7 +395,8 @@ function drawTiles(){
  const cs=cfg.contacts.filter(c=>c.n&&c.p);
  const app=x=>'<a class="app" href="'+esc(x.h||'#')+'"'+(x.s?' data-s="'+x.s+'"':'')+(x.home?' data-home="1"':'')+'><i style="background:'+x.c+'">'+(x.l?'<b class="ltr">'+x.l+'</b>':svg(x.k))+'</i><span>'+esc(x.n)+'</span></a>';
  $('tiles').innerHTML=ext.map(app).join('')+ott.map(app).join('')+inn.map(app).join('');
- $('rapps').innerHTML=[ext[0],ext[2],ext[3]].map(x=>'<a class="rapp" href="'+esc(x.h||'#')+'"'+(x.s?' data-s="'+x.s+'"':'')+' aria-label="'+esc(x.n)+'"><i style="background:'+x.c+'">'+svg(x.k)+'</i></a>').join('');
+ const ri=x=>'<a class="rapp" href="'+esc(x.h||'#')+'"'+(x.s?' data-s="'+x.s+'"':'')+' aria-label="'+esc(x.n)+'"><i style="background:'+x.c+'">'+(x.l?'<b class="ltr">'+x.l+'</b>':svg(x.k))+'</i></a>';
+ $('rapps').innerHTML=[ext[0],ext[2],ext[3]].map(ri).join('')+'<div class="rsep"></div>'+[ext[5]].concat(ott.slice(0,3)).map(ri).join('');
  $('favs').innerHTML=cs.map(c=>'<a class="fav" href="tel:'+esc(c.p.replace(/[^\d+]/g,''))+'"><b>'+esc(c.n)+'<small>'+esc(c.p)+'</small></b><i>'+svg('phone')+'</i></a>').join('');
  $('favhint').textContent=cs.length?'':'Add favourites in Setup.';
  $('openMaps').href=mapsUrl('');$('openMaps').lastChild.textContent=cfg.maps==='google'?'Open Google Maps':'Open Maps';
@@ -411,6 +429,18 @@ function show(s){
  if(s==='home'&&lmap)setTimeout(()=>lmap.invalidateSize(),50);
 }
 $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.s)});
+/* internet signal: measured from real response time every 20 s */
+(function(){
+ async function ping(){
+  const el=$('rsig');if(!navigator.onLine){el.className='off';$('rsig').setAttribute('aria-label','Internet: offline');return}
+  const t=performance.now();
+  try{await fetch('icon.png?p='+Date.now(),{cache:'no-store'});const ms=performance.now()-t;
+   const b=ms<250?4:ms<600?3:ms<1500?2:1;el.className='b'+b;el.setAttribute('aria-label','Internet: '+['','weak','fair','good','strong'][b]+' ('+Math.round(ms)+' ms)');
+  }catch(e){el.className='off';el.setAttribute('aria-label','Internet: no connection')}
+ }
+ ping();setInterval(ping,20000);addEventListener('online',ping);addEventListener('offline',ping);
+})();
+$('themeBtn').addEventListener('click',()=>{const nx={auto:'light',light:'dark',dark:'auto'};cfg.night=nx[cfg.night]||'light';save('cfg',cfg);applyNight();if($('sNight'))$('sNight').value=cfg.night;toast(cfg.night==='auto'?'Automatic: light by day, dark at night':cfg.night==='light'?'Light mode':'Dark mode')});
 $('gridBtn').addEventListener('click',()=>show(curSec==='apps'?'home':'apps'));
 $('gridBtn').innerHTML=svg('grid');
 
@@ -425,6 +455,7 @@ function applyNight(){
  const light=m==='light'||(m==='auto'&&day);
  document.body.classList.toggle('light',light);
  document.body.classList.toggle('night',!light&&!day);
+ const tb=$('themeBtn');if(tb){const k=m==='auto'?'auto':m==='light'?'sun':'moon',w=m==='auto'?'Auto':m==='light'?'Light':'Dark';if(tb.dataset.k!==k+w){tb.dataset.k=k+w;tb.innerHTML='<i style="color:var(--ink)">'+svg(k)+'</i><span>'+w+'</span>';tb.setAttribute('aria-label','Appearance: '+w)}}
 }
 function tick(){
  const n=new Date(),hh=n.getHours()%12||12;$('rtime').textContent=hh+':'+String(n.getMinutes()).padStart(2,'0');
