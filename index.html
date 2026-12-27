@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Car Dash">
+<meta name="theme-color" content="#0d1013">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Car Dash</title>
+<style>
+:root{--bg:#0d1013;--panel:#181d22;--line:#262d34;--ink:#f2f4f6;--dim:#8b96a1;--acc:#2f9bff;--warn:#ff3b30;--ok:#34c759}
+body.night{--bg:#000;--panel:#0b0b0b;--line:#1a1a1a;--ink:#c9a27a;--dim:#6b5a48;--acc:#c9772f;--warn:#b3261e;--ok:#5c8a4a}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,"SF Pro Text",Helvetica,Arial,sans-serif;-webkit-user-select:none;user-select:none;overflow:hidden;
+ padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#app{display:flex;flex-direction:column;height:100%}
+main{flex:1;overflow:auto;padding:16px}
+section{display:none}section.on{display:block}
+nav{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);background:var(--panel)}
+nav button{height:64px;background:none;border:0;color:var(--dim);font-size:20px;font-weight:600}
+nav button.on{color:var(--acc)}
+button,input,select{font-family:inherit}
+/* home */
+#home.on{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px;height:100%}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px}
+#clock{font:700 88px/1 -apple-system,Helvetica,sans-serif;letter-spacing:-2px;font-variant-numeric:tabular-nums}
+#date{color:var(--dim);font-size:20px;margin-top:6px}
+.left{display:flex;flex-direction:column;gap:16px}
+#speedbox{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
+#speed{font:800 150px/1 -apple-system,Helvetica,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-4px}
+#speed.over{color:var(--warn)}
+#speed.none{color:var(--dim);letter-spacing:12px}
+.unit{color:var(--dim);font-size:22px}
+#gps{margin-top:10px;font-size:15px;color:var(--dim)}
+#gps b{color:var(--ink)}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-content:start}
+.tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;height:132px;border-radius:18px;background:var(--panel);border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:600;font-size:19px}
+.tile:active{transform:scale(.97);background:var(--line)}
+.tile svg{width:44px;height:44px;stroke:var(--acc);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tile.big{grid-column:span 3;height:96px;flex-direction:row;font-size:22px;background:var(--acc);border-color:var(--acc);color:#fff}
+.tile.big svg{stroke:#fff}
+.calls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}
+.calls a{height:76px;font-size:18px;flex-direction:row}
+.calls a svg{width:30px;height:30px}
+.hint{color:var(--dim);font-size:15px;margin:8px 2px}
+/* trip & fuel */
+h2{font-size:30px;line-height:1.1;margin:4px 0 16px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:16px}
+.stat .v{font:700 44px/1.05 -apple-system,Helvetica,sans-serif;font-variant-numeric:tabular-nums}
+.stat .l{color:var(--dim);font-size:15px;margin-top:4px}
+.btn{height:64px;padding:0 26px;border-radius:16px;border:0;background:var(--acc);color:#fff;font-size:20px;font-weight:700}
+.btn.alt{background:var(--line);color:var(--ink)}
+.btn.red{background:var(--warn)}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+label{display:block;color:var(--dim);font-size:15px}
+input,select{display:block;margin-top:6px;height:56px;width:100%;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:19px;padding:0 14px}
+input:focus,select:focus,button:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+.form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:12px;align-items:end;margin-bottom:16px}
+table{width:100%;border-collapse:collapse;font-size:17px}
+th,td{text-align:left;padding:12px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--dim);font-weight:500;font-size:15px}
+td.x button{background:none;border:0;color:var(--warn);font-size:16px;height:44px}
+.set{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.set .card{display:grid;gap:12px;align-content:start}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:12px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.show{opacity:1}
+@media (orientation:portrait),(max-width:800px){
+ #home.on{grid-template-columns:minmax(0,1fr);height:auto}
+ #speed{font-size:120px}
+ .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .form,.set{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+<main>
+ <section id="home" class="on">
+  <div class="left">
+   <div class="card"><div id="clock">--:--</div><div id="date"></div></div>
+   <div class="card" id="speedbox">
+    <div id="speed">--</div><div class="unit">km/h</div>
+    <div id="gps">Location: <b>waiting</b></div>
+   </div>
+  </div>
+  <div>
+   <div class="tiles" id="tiles"></div>
+   <div class="calls tiles" id="calls"></div>
+   <p class="hint" id="callhint"></p>
+  </div>
+ </section>
+
+ <section id="trip">
+  <h2>Trip</h2>
+  <div class="stats">
+   <div class="card stat"><div class="v" id="tTime">0:00:00</div><div class="l">Time</div></div>
+   <div class="card stat"><div class="v" id="tDist">0.0</div><div class="l">Distance, km</div></div>
+   <div class="card stat"><div class="v" id="tAvg">--</div><div class="l">Average, km/h</div></div>
+   <div class="card stat"><div class="v" id="tMax">--</div><div class="l">Top speed, km/h</div></div>
+  </div>
+  <div class="row">
+   <button class="btn" id="tStart">Start trip</button>
+   <button class="btn alt" id="tReset">Reset</button>
+  </div>
+  <p class="hint">Distance and speed come from the iPad's location. On Wi-Fi only iPads they are rough, so trust the car's own odometer for exact numbers.</p>
+ </section>
+
+ <section id="fuel">
+  <h2>Fuel log</h2>
+  <div class="stats">
+   <div class="card stat"><div class="v" id="fAvg">--</div><div class="l">Average mileage, km/l</div></div>
+   <div class="card stat"><div class="v" id="fLast">--</div><div class="l">Last fill mileage, km/l</div></div>
+   <div class="card stat"><div class="v" id="fCpk">--</div><div class="l">Cost per km, Rs</div></div>
+   <div class="card stat"><div class="v" id="fMonth">--</div><div class="l">Spent this month, Rs</div></div>
+  </div>
+  <form class="form" id="fForm">
+   <label>Date<input type="date" id="fDate" required></label>
+   <label>Odometer, km<input type="number" inputmode="numeric" id="fOdo" required></label>
+   <label>Litres<input type="number" inputmode="decimal" step="0.01" id="fLit" required></label>
+   <label>Amount, Rs<input type="number" inputmode="decimal" step="0.01" id="fAmt" required></label>
+   <button class="btn" type="submit">Add</button>
+  </form>
+  <p class="hint">Fill the tank full every time for correct mileage. The first entry is your starting point.</p>
+  <div class="card" style="padding:4px 14px"><table><thead><tr><th>Date</th><th>Odometer</th><th>Litres</th><th>Rs</th><th>km/l</th><th></th></tr></thead><tbody id="fRows"></tbody></table></div>
+ </section>
+
+ <section id="setup">
+  <h2>Setup</h2>
+  <div class="set">
+   <div class="card">
+    <label>Home address (for the Go home button)<input id="sHome" placeholder="Street, area, city"></label>
+    <label>Maps app<select id="sMaps"><option value="apple">Apple Maps</option><option value="google">Google Maps</option></select></label>
+    <label>Music app<select id="sMusic"><option value="ytm">YouTube Music</option><option value="spotify">Spotify</option><option value="apple">Apple Music</option></select></label>
+    <label>Speed warning above, km/h<input type="number" inputmode="numeric" id="sLimit" placeholder="80"></label>
+    <label>Night mode<select id="sNight"><option value="auto">Auto (7 PM to 6 AM)</option><option value="on">Always on</option><option value="off">Off</option></select></label>
+   </div>
+   <div class="card">
+    <label>Quick call contacts (calls go through your iPhone)</label>
+    <div id="sContacts"></div>
+    <button class="btn" id="sSave">Save</button>
+    <p class="hint">Saved only on this iPad. Nothing is sent anywhere.</p>
+   </div>
+  </div>
+ </section>
+</main>
+<nav id="nav">
+ <button data-s="home" class="on">Home</button>
+ <button data-s="trip">Trip</button>
+ <button data-s="fuel">Fuel</button>
+ <button data-s="setup">Setup</button>
+</nav>
+</div>
+<div id="toast"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem('cd_'+k));return v??d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem('cd_'+k,JSON.stringify(v))}catch(e){}};
+const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),1800)};
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+
+let cfg=Object.assign({home:'',maps:'apple',music:'ytm',limit:80,night:'auto',contacts:[{n:'',p:''},{n:'',p:''},{n:'',p:''},{n:'',p:''}]},load('cfg',{}));
+
+const I={
+ nav:'<path d="M3 11l18-8-8 18-2-8-8-2z"/>',
+ home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',
+ music:'<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+ chat:'<path d="M21 12a8 8 0 0 1-12 7l-5 1 1-4a8 8 0 1 1 16-4z"/>',
+ phone:'<path d="M5 3h4l2 5-3 2a12 12 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2z"/>',
+ play:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/>',
+ map:'<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/>'
+};
+const svg=k=>'<svg viewBox="0 0 24 24">'+I[k]+'</svg>';
+
+function mapsUrl(dest){
+ const d=encodeURIComponent(dest||'');
+ if(cfg.maps==='google')return dest?'comgooglemaps://?daddr='+d+'&directionsmode=driving':'comgooglemaps://';
+ return dest?'maps://?daddr='+d+'&dirflg=d':'maps://';
+}
+const musicUrl=()=>({ytm:'youtubemusic://',spotify:'spotify://',apple:'music://'}[cfg.music]);
+const musicName=()=>({ytm:'YouTube Music',spotify:'Spotify',apple:'Apple Music'}[cfg.music]);
+
+function drawTiles(){
+ const t=[
+  {h:cfg.home?mapsUrl(cfg.home):'#',k:'home',n:cfg.home?'Go home':'Go home (add address in Setup)',big:1,id:'goHome'},
+  {h:mapsUrl(''),k:'map',n:cfg.maps==='google'?'Google Maps':'Maps'},
+  {h:musicUrl(),k:'music',n:musicName()},
+  {h:'whatsapp://',k:'chat',n:'WhatsApp'},
+  {h:'youtube://',k:'play',n:'YouTube'},
+  {h:cfg.maps==='google'?'maps://':'comgooglemaps://',k:'nav',n:cfg.maps==='google'?'Apple Maps':'Google Maps'},
+  {h:'facetime://',k:'phone',n:'Calls'}
+ ];
+ $('tiles').innerHTML=t.map(x=>'<a class="tile'+(x.big?' big':'')+'" href="'+esc(x.h)+'"'+(x.id?' id="'+x.id+'"':'')+'>'+svg(x.k)+'<span>'+esc(x.n)+'</span></a>').join('');
+ const cs=cfg.contacts.filter(c=>c.n&&c.p);
+ $('calls').innerHTML=cs.map(c=>'<a class="tile" href="tel:'+esc(c.p.replace(/[^\d+]/g,''))+'">'+svg('phone')+'<span>'+esc(c.n)+'</span></a>').join('');
+ $('callhint').textContent=cs.length?'':'Add up to 4 quick call contacts in Setup.';
+ const g=$('goHome');if(!cfg.home)g.addEventListener('click',e=>{e.preventDefault();show('setup')});
+}
+
+/* tabs */
+function show(s){
+ document.querySelectorAll('section').forEach(e=>e.classList.toggle('on',e.id===s));
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.s===s));
+ if(s==='setup')fillSetup();
+}
+$('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.s)});
+
+/* clock + night */
+function applyNight(){
+ const h=new Date().getHours();
+ const on=cfg.night==='on'||(cfg.night==='auto'&&(h>=19||h<6));
+ document.body.classList.toggle('night',on);
+}
+function tick(){
+ const d=new Date();
+ $('clock').textContent=d.toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true});
+ $('date').textContent=d.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'});
+ applyNight();
+ drawTrip();
+}
+
+/* location */
+let last=null,spd=null,trip=load('trip',{on:false,start:0,acc:0,dist:0,max:0});
+const R=6371000,rad=x=>x*Math.PI/180;
+function hav(a,b){const dl=rad(b.lat-a.lat),dn=rad(b.lon-a.lon);const h=Math.sin(dl/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+function onPos(p){
+ const c=p.coords,now={lat:c.latitude,lon:c.longitude,t:p.timestamp,a:c.accuracy};
+ let kmh=null;
+ if(c.speed!=null&&c.speed>=0)kmh=c.speed*3.6;
+ if(last){
+  const dt=(now.t-last.t)/1000,dd=hav(last,now);
+  if(kmh==null&&dt>0.5&&dd>Math.max(10,now.a/2))kmh=dd/dt*3.6;
+  if(dt>0&&dd/dt<70&&now.a<80&&last.a<80&&dd>Math.max(12,now.a/3)&&trip.on){trip.dist+=dd;}
+  if(dt>20&&kmh==null)kmh=0;
+ }
+ if(kmh!=null&&kmh<250){spd=spd==null?kmh:spd*0.4+kmh*0.6;if(trip.on&&spd>trip.max)trip.max=spd;}
+ if(!last||hav(last,now)>Math.max(12,now.a/3)||now.t-last.t>20000)last=now;
+ const q=c.accuracy<=30?'good':c.accuracy<=100?'rough':'weak';
+ $('gps').innerHTML='Location: <b>'+q+'</b> (about '+Math.round(c.accuracy)+' m)';
+ drawSpeed();
+ if(trip.on)save('trip',trip);
+}
+function onErr(e){
+ $('gps').innerHTML='Location: <b>'+(e.code===1?'not allowed. Allow it in Settings':'not found')+'</b>';
+ spd=null;drawSpeed();
+}
+function drawSpeed(){
+ const s=$('speed');
+ s.textContent=spd==null?'--':Math.round(spd);
+ s.classList.toggle('none',spd==null);
+ s.classList.toggle('over',spd!=null&&cfg.limit>0&&spd>cfg.limit);
+}
+if('geolocation' in navigator)navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:2000,timeout:30000});
+else $('gps').innerHTML='Location: <b>not available</b>';
+
+/* trip */
+function drawTrip(){
+ const ms=trip.acc+(trip.on?Date.now()-trip.start:0),s=Math.floor(ms/1000);
+ $('tTime').textContent=Math.floor(s/3600)+':'+pad(Math.floor(s%3600/60))+':'+pad(s%60);
+ const km=trip.dist/1000;
+ $('tDist').textContent=km.toFixed(1);
+ $('tAvg').textContent=s>60&&km>0.1?Math.round(km/(s/3600)):'--';
+ $('tMax').textContent=trip.max?Math.round(trip.max):'--';
+ $('tStart').textContent=trip.on?'Pause trip':(trip.acc?'Resume trip':'Start trip');
+ $('tStart').classList.toggle('red',trip.on);
+}
+$('tStart').addEventListener('click',()=>{
+ if(trip.on){trip.acc+=Date.now()-trip.start;trip.on=false}else{trip.start=Date.now();trip.on=true}
+ save('trip',trip);drawTrip();
+});
+const resetBtn=$('tReset');
+resetBtn.addEventListener('click',()=>{
+ if(resetBtn.dataset.sure){trip={on:false,start:0,acc:0,dist:0,max:0};save('trip',trip);drawTrip();resetBtn.textContent='Reset';delete resetBtn.dataset.sure;toast('Trip cleared')}
+ else{resetBtn.dataset.sure=1;resetBtn.textContent='Tap again to clear';setTimeout(()=>{delete resetBtn.dataset.sure;resetBtn.textContent='Reset'},3000)}
+});
+
+/* fuel */
+let fuel=load('fuel',[]);
+function drawFuel(){
+ fuel.sort((a,b)=>a.odo-b.odo);
+ let kmTot=0,litTot=0,amtTot=0,lastKpl=null;
+ const rows=fuel.map((f,i)=>{
+  let kpl=null;
+  if(i>0){const km=f.odo-fuel[i-1].odo;if(km>0&&f.l>0){kpl=km/f.l;kmTot+=km;litTot+=f.l;amtTot+=f.amt;lastKpl=kpl}}
+  return {f,i,kpl};
+ });
+ $('fRows').innerHTML=rows.slice().reverse().map(r=>'<tr><td>'+esc(r.f.d.split('-').reverse().join('/'))+'</td><td>'+esc(r.f.odo)+'</td><td>'+esc(r.f.l)+'</td><td>'+esc(Math.round(r.f.amt))+'</td><td>'+(r.kpl?r.kpl.toFixed(1):'start')+'</td><td class="x"><button data-i="'+r.i+'">Delete</button></td></tr>').join('')||'<tr><td colspan="6" style="color:var(--dim)">No fills yet. Add your next full tank.</td></tr>';
+ $('fAvg').textContent=litTot?(kmTot/litTot).toFixed(1):'--';
+ $('fLast').textContent=lastKpl?lastKpl.toFixed(1):'--';
+ $('fCpk').textContent=kmTot?(amtTot/kmTot).toFixed(2):'--';
+ const m=today().slice(0,7),mm=fuel.filter(f=>f.d.slice(0,7)===m).reduce((s,f)=>s+f.amt,0);
+ $('fMonth').textContent=mm?Math.round(mm).toLocaleString('en-IN'):'0';
+}
+$('fDate').value=today();
+$('fForm').addEventListener('submit',e=>{
+ e.preventDefault();
+ const f={d:$('fDate').value||today(),odo:+$('fOdo').value,l:+$('fLit').value,amt:+$('fAmt').value};
+ if(!(f.odo>0&&f.l>0&&f.amt>0)){toast('Fill all four boxes');return}
+ fuel.push(f);save('fuel',fuel);drawFuel();
+ ['fOdo','fLit','fAmt'].forEach(i=>$(i).value='');$('fDate').value=today();toast('Fill added');
+});
+$('fRows').addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Sure?';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='Delete'}},3000);return}
+ fuel.splice(+b.dataset.i,1);save('fuel',fuel);drawFuel();toast('Deleted');
+});
+
+/* setup */
+function fillSetup(){
+ $('sHome').value=cfg.home;$('sMaps').value=cfg.maps;$('sMusic').value=cfg.music;$('sLimit').value=cfg.limit||'';$('sNight').value=cfg.night;
+ $('sContacts').innerHTML=cfg.contacts.map((c,i)=>'<div class="pair"><input id="cn'+i+'" placeholder="Name" value="'+esc(c.n)+'"><input id="cp'+i+'" type="tel" placeholder="Phone number" value="'+esc(c.p)+'"></div>').join('');
+}
+$('sSave').addEventListener('click',()=>{
+ cfg.home=$('sHome').value.trim();cfg.maps=$('sMaps').value;cfg.music=$('sMusic').value;
+ cfg.limit=+$('sLimit').value||0;cfg.night=$('sNight').value;
+ cfg.contacts=cfg.contacts.map((c,i)=>({n:$('cn'+i).value.trim(),p:$('cp'+i).value.trim()}));
+ save('cfg',cfg);drawTiles();applyNight();drawSpeed();toast('Saved');show('home');
+});
+
+/* keep screen on where the iPad allows it */
+let lock=null;
+async function keepOn(){try{if('wakeLock' in navigator&&document.visibilityState==='visible'&&!lock){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null)}}catch(e){}}
+document.addEventListener('visibilitychange',keepOn);document.addEventListener('click',keepOn,{once:true});keepOn();
+
+drawTiles();drawFuel();drawTrip();tick();setInterval(tick,1000);
+}
+</script>
+</body>
+</html>
