@@ -20,14 +20,14 @@ body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,
 #app{display:flex;flex-direction:column;height:100%}
 main{flex:1;overflow:auto;padding:16px}
 section{display:none}section.on{display:block}
-nav{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);background:var(--panel)}
+nav{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line);background:var(--panel)}
 nav button{height:64px;background:none;border:0;color:var(--dim);font-size:20px;font-weight:600}
 nav button.on{color:var(--acc)}
 button,input,select{font-family:inherit}
 /* home */
 #home.on{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px;height:100%}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px}
-#clock{font:700 88px/1 -apple-system,Helvetica,sans-serif;letter-spacing:-2px;font-variant-numeric:tabular-nums}
+#clock{font:700 clamp(48px,8vw,88px)/1 -apple-system,Helvetica,sans-serif;white-space:nowrap;letter-spacing:-2px;font-variant-numeric:tabular-nums}
 #date{color:var(--dim);font-size:20px;margin-top:6px}
 .left{display:flex;flex-direction:column;gap:16px}
 #speedbox{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
@@ -67,6 +67,12 @@ td.x button{background:none;border:0;color:var(--warn);font-size:16px;height:44p
 .set{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .set .card{display:grid;gap:12px;align-content:start}
 .pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.fam{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:16px}
+.fam .tile{height:150px;font-size:22px}
+.fam .tile b{display:block;width:64px;height:64px;border-radius:16px;color:#fff;font:800 30px/64px -apple-system,Helvetica,sans-serif;text-align:center}
+.est{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.2fr);gap:12px;align-items:end}
+.est .v{font:700 34px/1.1 -apple-system,Helvetica,sans-serif}
+textarea{display:block;width:100%;min-height:90px;margin-top:6px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:15px/1.4 Menlo,monospace;padding:10px;-webkit-user-select:text;user-select:text}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:12px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none}
 #toast.show{opacity:1}
 @media (orientation:portrait),(max-width:800px){
@@ -130,6 +136,20 @@ td.x button{background:none;border:0;color:var(--warn);font-size:16px;height:44p
   <div class="card" style="padding:4px 14px"><table><thead><tr><th>Date</th><th>Odometer</th><th>Litres</th><th>Rs</th><th>km/l</th><th></th></tr></thead><tbody id="fRows"></tbody></table></div>
  </section>
 
+ <section id="family">
+  <h2>Family</h2>
+  <div class="fam" id="famTiles"></div>
+  <div class="card">
+   <div class="est">
+    <label>Trip length, hours<input type="number" inputmode="decimal" step="0.5" id="eHrs" value="2"></label>
+    <label>Video quality<select id="eQ"><option value="0.3">Low (360p)</option><option value="0.6" selected>Medium (480p)</option><option value="1.3">HD (720p)</option></select></label>
+    <label>Screens watching<input type="number" inputmode="numeric" id="eN" value="1"></label>
+    <div><div class="v" id="eOut">--</div><div class="hint" style="margin:2px 0 0">mobile data needed</div></div>
+   </div>
+  </div>
+  <p class="hint">Save data: download shows at home on Wi-Fi (Netflix, Prime Video and JioHotstar allow it; YouTube needs Premium). Downloads play with no internet. Keep video on the back-seat mount, never facing the driver.</p>
+ </section>
+
  <section id="setup">
   <h2>Setup</h2>
   <div class="set">
@@ -146,6 +166,11 @@ td.x button{background:none;border:0;color:var(--warn);font-size:16px;height:44p
     <button class="btn" id="sSave">Save</button>
     <p class="hint">Saved only on this iPad. Nothing is sent anywhere.</p>
    </div>
+   <div class="card" style="grid-column:1/-1">
+    <label>Backup (fuel log, trip and settings)</label>
+    <div class="row"><button class="btn" id="bCopy">Copy backup</button><button class="btn alt" id="bRestore">Restore from box</button></div>
+    <textarea id="bBox" placeholder="Tap Copy backup, then paste it into Notes. To restore, paste a backup here and tap Restore from box."></textarea>
+   </div>
   </div>
  </section>
 </main>
@@ -153,6 +178,7 @@ td.x button{background:none;border:0;color:var(--warn);font-size:16px;height:44p
  <button data-s="home" class="on">Home</button>
  <button data-s="trip">Trip</button>
  <button data-s="fuel">Fuel</button>
+ <button data-s="family">Family</button>
  <button data-s="setup">Setup</button>
 </nav>
 </div>
@@ -170,7 +196,7 @@ td.x button{background:none;border:0;color:var(--warn);font-size:16px;height:44p
 </script>
 
 <script>
-{
+(function(){'use strict';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem('cd_'+k));return v??d}catch(e){return d}};
@@ -323,6 +349,40 @@ $('fRows').addEventListener('click',e=>{
  fuel.splice(+b.dataset.i,1);save('fuel',fuel);drawFuel();toast('Deleted');
 });
 
+/* family */
+const FAM=[
+ {n:'YouTube',h:'https://www.youtube.com',c:'#e62117',l:'Y'},
+ {n:'YouTube Kids',h:'https://www.youtubekids.com',c:'#e62117',l:'K'},
+ {n:'Netflix',h:'https://www.netflix.com',c:'#b20710',l:'N'},
+ {n:'Prime Video',h:'https://www.primevideo.com',c:'#1a6fd1',l:'P'},
+ {n:'JioHotstar',h:'https://www.hotstar.com',c:'#1f3b99',l:'J'},
+ {n:'Your videos (Photos)',h:'photos-redirect://',c:'#5b6670',l:'V'}
+];
+$('famTiles').innerHTML=FAM.map(f=>'<a class="tile" href="'+esc(f.h)+'"><b style="background:'+f.c+'">'+f.l+'</b><span>'+esc(f.n)+'</span></a>').join('');
+function est(){
+ const h=+$('eHrs').value||0,q=+$('eQ').value,n=Math.max(1,+$('eN').value||1),gb=h*q*n;
+ $('eOut').textContent=gb?gb.toFixed(1)+' GB':'--';
+}
+['eHrs','eQ','eN'].forEach(i=>$(i).addEventListener('input',est));est();
+
+/* backup */
+$('bCopy').addEventListener('click',async()=>{
+ const txt=JSON.stringify({app:'cardash',v:1,at:today(),cfg,fuel,trip});
+ $('bBox').value=txt;
+ try{await navigator.clipboard.writeText(txt);toast('Backup copied. Paste it in Notes')}
+ catch(e){$('bBox').focus();$('bBox').select();toast('Select the text in the box and copy it')}
+});
+const bR=$('bRestore');
+bR.addEventListener('click',()=>{
+ let d;try{d=JSON.parse($('bBox').value.trim())}catch(e){d=null}
+ if(!d||d.app!=='cardash'||!Array.isArray(d.fuel)){toast('That is not a Car Dash backup');return}
+ if(!bR.dataset.sure){bR.dataset.sure=1;bR.textContent='Tap again to replace data';setTimeout(()=>{delete bR.dataset.sure;bR.textContent='Restore from box'},4000);return}
+ cfg=Object.assign(cfg,d.cfg||{});fuel=d.fuel;if(d.trip)trip=d.trip;
+ save('cfg',cfg);save('fuel',fuel);save('trip',trip);
+ drawTiles();drawFuel();drawTrip();fillSetup();applyNight();
+ delete bR.dataset.sure;bR.textContent='Restore from box';$('bBox').value='';toast('Backup restored');
+});
+
 /* setup */
 function fillSetup(){
  $('sHome').value=cfg.home;$('sMaps').value=cfg.maps;$('sMusic').value=cfg.music;$('sLimit').value=cfg.limit||'';$('sNight').value=cfg.night;
@@ -341,7 +401,7 @@ async function keepOn(){try{if('wakeLock' in navigator&&document.visibilityState
 document.addEventListener('visibilitychange',keepOn);document.addEventListener('click',keepOn,{once:true});keepOn();
 
 [drawTiles,drawFuel,drawTrip,tick].forEach(f=>{try{f()}catch(e){window.onerror&&window.onerror(e.message,'',f.name)}});setInterval(()=>{try{tick()}catch(e){}},1000);
-}
+})();
 </script>
 </body>
 </html>
