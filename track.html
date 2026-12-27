@@ -53,7 +53,7 @@ input{display:block;width:100%;height:52px;margin-top:6px;border-radius:12px;bor
   <a class="btn" id="gmap" href="#" target="_blank" rel="noopener">Open in Google Maps</a>
   <button class="alt" id="center">Centre on car</button>
   <button class="alt" id="logout">Change car code</button>
-  <p class="l">Updates every 15 seconds while Car Dash is open in the car. The iPad finds its place by Wi-Fi, so the spot can be off by a few hundred metres.</p>
+  <p class="l">Updates every second while Car Dash is open in the car and the iPad gets a new location. The iPad finds its place by Wi-Fi, so the spot can be off by a few hundred metres.</p>
  </aside>
 </main>
 <div id="login"><form class="card" id="lform">
@@ -135,7 +135,7 @@ firebase.auth().signInAnonymously().then(()=>{
  firebase.database().ref('.info/connected').on('value',s=>{if(!s.val())state('No internet','bad')});
  if(code.length>=10)watch();else showLogin('');
 }).catch(()=>state('Cannot connect','bad'));
-setInterval(draw,5000);
+setInterval(draw,1000);
 })();
 </script>
 </body>

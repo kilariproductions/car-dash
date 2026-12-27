@@ -449,8 +449,11 @@ function connect(){
  },()=>setNet('blocked (check car code)'));
  checkOwner();
 }
+var sentAt=0,sentFix=0;
 function sendLive(){
  if(!carRef||!netOn||!isOwner||!lastFix||Date.now()-fixAt>30000)return;
+ if(fixAt===sentFix&&Date.now()-sentAt<15000)return;
+ sentFix=fixAt;sentAt=Date.now();
  carRef.child('live').set({lat:lastFix.lat,lon:lastFix.lon,acc:lastFix.acc,spd:spd==null?null:Math.round(spd),at:firebase.database.ServerValue.TIMESTAMP,trip:{on:trip.on,dist:Math.round(trip.dist),max:Math.round(trip.max||0)}}).catch(()=>{});
 }
 function loadJs(src){return new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=no;document.head.appendChild(e)})}
@@ -465,7 +468,7 @@ async function startSync(){
   await firebase.auth().signInAnonymously();
   firebase.database().ref('.info/connected').on('value',s=>{netOn=!!s.val();setNet(netOn?'on, synced':'offline, will sync later')});
   connect();
-  setInterval(sendLive,15000);
+  setInterval(sendLive,1000);
  }catch(e){setNet('not available (no internet?)');setTimeout(()=>{if(!carRef)startSync()},30000)}
 }
 const fbReady=()=>window.firebase&&firebase.apps.length&&firebase.auth().currentUser;
